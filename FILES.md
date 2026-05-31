@@ -43,20 +43,61 @@ simulation/
 
 ## 软件代码 software/
 
+### 跨平台示例 software/examples/
+```
+software/examples/
+├── example_experiment.py          # 简单示例程序
+├── example_pulsed_odmr.py         # 脉冲ODMR实验示例（重点）
+└── full_system_test.py            # 完整端到端系统测试
+```
+
 ### PYNQ PS端 software/pynq/ (运行在 ZYNQ-7020)
 ```
 software/pynq/
-├── odmr_experiment.py          # 实验流程主编排器 (6种ODMR序列)
-├── remote_b210.py              # B210mini 远程HTTP客户端
-└── odmr_controller.py          # ODMR控制器 (初始版本)
+├── data/                         # 数据输出
+│   └── pl_channel_config_example.json
+├── overlay/                      # 比特流文件
+│   └── pulse_odmr.hwh
+├── pulse_odmr_ip.py              # PL IP驱动 (寄存器操作)
+├── pl_reg_driver.py              # 寄存器读写封装
+├── pulse_sequences.py            # 6种脉冲序列封装
+├── pl_channel_config.py          # 软件状态机：PL四通道配置（含脉冲ODMR序列）
+├── experiment_workflow.py        # 完整实验工作流（含脉冲ODMR扫频）
+├── odmr_experiment.py            # 实验流程主编排器
+├── odmr_spectrum.py              # ODMR谱线计算
+├── remote_b210.py                # B210mini远程HTTP客户端
+├── demo_pynq_sw_state_machine.py # PYNQ端示例（软件状态机）
+├── ad_collect.py                 # ADC采集测试
+├── odmr_controller.py            # ODMR控制器（测试版本）
+├── overlay_loader.py             # Overlay加载测试
+├── test_pulse_odmr.py            # PL测试脚本
+└── test_pulse_odmr.ipynb         # 测试Jupyter笔记
 ```
 
 ### 上位机PC端 software/pc/ (运行在普通PC)
 ```
 software/pc/
-├── b210_controller.py          # B210mini UHD驱动核心
-├── b210_server.py              # REST API服务器 (Flask-free, :5000)
-└── requirements_pc.txt         # PC端Python依赖
+├── data/                         # 数据输出
+│   ├── fulltest_esr.json
+│   ├── fulltest_rabi.json
+│   ├── fulltest_t1.json
+│   ├── fulltest_t2.json
+│   ├── odmr_sweep_data.json
+│   ├── result_esr.json
+│   ├── result_rabi.json
+│   ├── result_t1.json
+│   └── result_t2.json
+├── plots/                        # 绘图输出
+│   └── all_experiments_plot.png
+├── b210_controller.py            # B210mini UHD驱动核心
+├── b210_server.py                # REST API服务器 (Flask-free, :5000)
+├── microwave_controller.py       # 统一微波源控制 (B210/SRS)
+├── experiment_visualizer.py      # 实验结果可视化
+├── SRScontrol.py                 # 参考：SRS微波源控制代码
+├── sequenceControl.py            # 参考：脉冲序列控制代码
+├── test_odmr_sweep.py            # 测试：ODMR扫频
+├── test_uhd.py                   # 测试：UHD驱动
+└── requirements_pc.txt           # PC端Python依赖
 ```
 
 ## 自动化脚本 scripts/
@@ -115,11 +156,18 @@ docs/
 │   └── bugfix_kb.md             # Bug修复知识库
 ├── reports/
 │   └── gate1_report.md          # 阶段1门禁验证报告
-└── context/
-    ├── context_000.md           # 工程上下文 (阶段0)
-    ├── context_001.md           # 工程上下文 (阶段1)
-    ├── context_002.md           # 工程上下文 (阶段1门禁通过)
-    └── context_003.md           # 工程上下文 (阶段2进行中)
+├── context/
+│   ├── context_000.md           # 工程上下文 (阶段0)
+│   ├── context_001.md           # 工程上下文 (阶段1)
+│   ├── context_002.md           # 工程上下文 (阶段1门禁通过)
+│   └── context_003.md           # 工程上下文 (阶段2进行中)
+├── CODE_STRUCTURE_NORM.md       # 代码结构规范化方案
+├── CODE_STRUCTURE_REORG_DONE.md # 代码整理完成报告
+├── SOFTWARE_ARCHITECTURE.md     # 软件架构说明
+├── SOFTWARE_READY.md            # 软件就绪说明
+├── COMPLETE_PULSE_REQUIREMENTS.md # 完整脉冲需求分析
+├── TRUE_ARCHITECTURE_ANALYSIS.md # 真实架构分析
+└── PL_PULSE_SEQUENCE_ANALYSIS.md # PL脉冲序列分析
 ```
 
 ## 外部参考 reference/

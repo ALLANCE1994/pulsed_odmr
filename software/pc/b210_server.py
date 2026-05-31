@@ -52,7 +52,8 @@ class _B210Handler(BaseHTTPRequestHandler):
             self._send_json(200, {
                 "alive": True,
                 "uptime_s": time.time() - self._server_start_time,
-                "b210_connected": ctrl is not None and ctrl._usrp is not None,
+                "b210_connected": ctrl is not None,
+                "mock_mode": ctrl._mock_mode if ctrl else False,
             })
 
         else:
@@ -149,26 +150,27 @@ class _B210Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"sweep_state": "completed"})
 
         elif path == "/reset":
-            if ctrl._usrp:
+            if not ctrl._mock_mode and ctrl._usrp:
                 ctrl._usrp.set_time_now(uhd.types.TimeSpec(0.0))
-            self._send_json(200, {"time_reset": True})
+            self._send_json(200, {"time_reset": True, "mock_mode": ctrl._mock_mode})
 
         else:
             self._send_json(404, {"error": f"Unknown endpoint: {path}"})
 
 
 class B210RESTServer:
-    def __init__(self, host: str = "0.0.0.0", port: int = 5000, config: B210TxConfig = None):
+    def __init__(self, host: str = "0.0.0.0", port: int = 5000, config: B210TxConfig = None, mock_mode: bool = False):
         self._host = host
         self._port = port
         self._config = config or B210TxConfig()
+        self._mock_mode = mock_mode
         self._controller: B210Controller = None
         self._httpd: HTTPServer = None
         self._thread: threading.Thread = None
 
     def start(self):
         print(f"[B210-Server] Initializing B210mini...")
-        self._controller = B210Controller(self._config)
+        self._controller = B210Controller(self._config, mock_mode=self._mock_mode)
         if not self._controller.connect():
             raise RuntimeError("Cannot connect to B210mini. Check USB3.0 cable and UHD driver.")
 
@@ -181,10 +183,12 @@ class B210RESTServer:
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
 
-        print(f"[B210-Server] REST API listening on http://{self._host}:{self._port}")
+        mode_str = " (MOCK mode)" if self._mock_mode else ""
+        print(f"[B210-Server] REST API listening on http://{self._host}:{self._port}{mode_str}")
         print(f"[B210-Server] Endpoints: /status /frequency /gain /tx/start /tx/stop "
               f"/tx/pulsed /sequence/mode /sweep/start /health /reset")
-        print(f"[B210-Server] B210 waiting for 10MHz REF + PPS from ZYNQ J4 Pin1/2 ...")
+        if not self._mock_mode:
+            print(f"[B210-Server] B210 waiting for 10MHz REF + PPS from ZYNQ J4 Pin1/2 ...")
 
     def stop(self):
         if self._httpd:
@@ -215,6 +219,7 @@ def main():
     parser.add_argument("--gain", type=float, default=70.0, help="Default TX gain (dB)")
     parser.add_argument("--rate", type=float, default=1e6, help="Sample rate (Hz)")
     parser.add_argument("--no-ext-clk", action="store_true", help="Use internal clock (debug only)")
+    parser.add_argument("--mock", action="store_true", help="Use mock mode (no hardware)")
     args = parser.parse_args()
 
     config = B210TxConfig(
@@ -225,11 +230,10 @@ def main():
         time_source="internal" if args.no_ext_clk else "external",
     )
 
-    server = B210RESTServer(host=args.host, port=args.port, config=config)
+    server = B210RESTServer(host=args.host, port=args.port, config=config, mock_mode=args.mock)
     server.start()
     server.wait_forever()
 
 
 if __name__ == "__main__":
-    import uhd
     main()

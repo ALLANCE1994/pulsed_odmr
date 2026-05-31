@@ -18,8 +18,13 @@
 │   ├── testbenches/        #   Testbench (7个模块)
 │   └── scripts/            #   仿真自动化脚本
 ├── software/               # 软件代码
+│   ├── examples/           #   跨平台示例程序
 │   ├── pynq/               #   PYNQ端（PL驱动 + 实验编排 + Overlay）
+│   │   ├── data/           #   数据输出
+│   │   └── overlay/        #   比特流文件
 │   └── pc/                 #   上位机（B210微波源REST服务）
+│       ├── data/           #   数据输出
+│       └── plots/          #   绘图输出
 ├── scripts/                # 自动化脚本
 │   ├── vivado/             #   Vivado TCL 流程脚本 (step1~step7)
 │   ├── utils/              #   工具脚本（PowerShell 流程调度）
@@ -43,12 +48,35 @@
 
 - **FPGA型号**: XC7Z020-CLG400-2
 - **工具链**: Vivado 2020.2 + PYNQ v2.7
+- **微波源**: Ettus USRP B210mini
+- **激光调制**: AOM（声光调制器）
+- **ADC**: AD9280（8位 32MSPS）
 
 ## 快速开始
+
+### 软件快速测试（无需硬件）
+
+```bash
+# 1. 运行完整端到端系统测试
+cd software/examples
+python full_system_test.py
+
+# 2. 运行 PYNQ 端示例
+cd ../pynq
+python demo_pynq_sw_state_machine.py
+
+# 3. 查看可视化
+cd ../pc
+python experiment_visualizer.py
+```
+
+### 真实硬件实验
 
 1. 使用Vivado打开项目
 2. 运行综合和实现
 3. 生成比特流并下载到开发板
+4. 连接 B210mini 和 PC
+5. 运行软件
 
 ## License
 

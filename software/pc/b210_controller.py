@@ -1,10 +1,18 @@
-import uhd
 import numpy as np
 import time
 import threading
 from dataclasses import dataclass, field
 from typing import Optional, Tuple, List
 from enum import IntEnum
+
+# 尝试导入 UHD，如果失败则启用 Mock 模式
+_uhd_available = False
+try:
+    import uhd
+    _uhd_available = True
+except ImportError:
+    uhd = None
+    print("[B210] WARNING: UHD not available. Running in MOCK mode.")
 
 
 class SequenceType(IntEnum):
@@ -39,18 +47,27 @@ class SweepParams:
 
 
 class B210Controller:
-    def __init__(self, config: B210TxConfig = None):
+    def __init__(self, config: B210TxConfig = None, mock_mode: bool = False):
         self._config = config or B210TxConfig()
-        self._usrp: Optional[uhd.usrp.MultiUSRP] = None
+        self._mock_mode = mock_mode or not _uhd_available
+        self._usrp: Optional[uhd.usrp.MultiUSRP] = None if _uhd_available else None
         self._rx_streamer = None
         self._tx_streamer = None
         self._tx_thread: Optional[threading.Thread] = None
         self._tx_running = threading.Event()
         self._lock = threading.Lock()
         self._current_freq_hz = self._config.freq_hz
+        self._current_gain_db = self._config.tx_gain_db
         self._sweep_results: List[Tuple[float, float]] = []
 
+        if self._mock_mode:
+            print("[B210] Initializing in MOCK mode (no hardware)")
+
     def connect(self) -> bool:
+        if self._mock_mode:
+            print("[B210] MOCK connected (simulated)")
+            return True
+
         try:
             self._usrp = uhd.usrp.MultiUSRP()
             self._configure_device()
@@ -61,6 +78,12 @@ class B210Controller:
             return False
 
     def _configure_device(self):
+        if self._mock_mode:
+            print(f"[B210] MOCK configured: {self._config.freq_hz/1e9:.6f} GHz @ {self._config.tx_gain_db} dB")
+            self._current_freq_hz = self._config.freq_hz
+            self._current_gain_db = self._config.tx_gain_db
+            return
+
         cfg = self._config
         self._usrp.set_master_clock_rate(cfg.master_clock_rate_hz)
         self._usrp.set_tx_rate(cfg.sample_rate_hz)
@@ -77,11 +100,16 @@ class B210Controller:
         self._usrp.set_tx_antenna(cfg.tx_antenna, 0)
 
         self._current_freq_hz = cfg.freq_hz
+        self._current_gain_db = cfg.tx_gain_db
 
         print(f"[B210] Configured: {cfg.freq_hz/1e9:.6f} GHz @ {cfg.tx_gain_db} dB "
               f"| Clock: {cfg.clock_source} | Time: {cfg.time_source}")
 
     def _verify_clock_lock(self):
+        if self._mock_mode:
+            print("[B210] MOCK REF locked (simulated)")
+            return True
+
         for i in range(30):
             sensors = self._usrp.get_mboard_sensors(0)
             if "ref_locked" in sensors:
@@ -94,21 +122,39 @@ class B210Controller:
 
     def set_frequency(self, freq_hz: float):
         with self._lock:
-            self._usrp.set_tx_freq(uhd.types.TuneRequest(freq_hz), 0)
             self._current_freq_hz = freq_hz
+            if not self._mock_mode:
+                self._usrp.set_tx_freq(uhd.types.TuneRequest(freq_hz), 0)
+            print(f"[B210] {'MOCK ' if self._mock_mode else ''}Frequency set: {freq_hz/1e6:.3f} MHz")
 
     def set_gain(self, gain_db: float):
         with self._lock:
-            self._usrp.set_tx_gain(gain_db, 0)
+            self._current_gain_db = gain_db
+            if not self._mock_mode:
+                self._usrp.set_tx_gain(gain_db, 0)
+            print(f"[B210] {'MOCK ' if self._mock_mode else ''}Gain set: {gain_db} dB")
 
     def get_frequency(self) -> float:
         return self._current_freq_hz
 
     def get_gain(self) -> float:
+        if self._mock_mode:
+            return self._current_gain_db
         return self._usrp.get_tx_gain(0)
 
     def tx_cw(self, duration_s: float = None):
         self._tx_running.clear()
+        mode_str = "MOCK " if self._mock_mode else ""
+
+        if self._mock_mode:
+            if duration_s is not None:
+                print(f"[B210] {mode_str}TX CW for {duration_s:.3f}s (simulated)")
+            else:
+                print(f"[B210] {mode_str}TX CW continuous (simulated)")
+                self._tx_running.set()
+                self._tx_thread = threading.Thread(target=self._mock_cw_loop, daemon=True)
+                self._tx_thread.start()
+            return
 
         stream_args = uhd.usrp.StreamArgs("fc32", "sc16")
         stream_args.channels = [0]
@@ -134,6 +180,10 @@ class B210Controller:
             self._tx_thread = threading.Thread(target=self._cw_loop, args=(tx_streamer, samples), daemon=True)
             self._tx_thread.start()
 
+    def _mock_cw_loop(self):
+        while self._tx_running.is_set():
+            time.sleep(0.1)
+
     def _cw_loop(self, tx_streamer, samples):
         metadata = uhd.types.TXMetadata()
         metadata.has_time_spec = False
@@ -148,9 +198,17 @@ class B210Controller:
         self._tx_running.clear()
         if self._tx_thread and self._tx_thread.is_alive():
             self._tx_thread.join(timeout=2.0)
+        mode_str = "MOCK " if self._mock_mode else ""
+        print(f"[B210] {mode_str}TX stopped")
 
     def tx_pulsed(self, pulse_width_s: float, pulse_period_s: float, num_pulses: int = 1):
         self.stop_tx()
+        mode_str = "MOCK " if self._mock_mode else ""
+
+        if self._mock_mode:
+            print(f"[B210] {mode_str}Pulsed TX: {pulse_width_s*1e6:.1f}us ON, "
+                  f"{(pulse_period_s-pulse_width_s)*1e6:.1f}us OFF, x{num_pulses} (simulated)")
+            return
 
         sample_rate = self._usrp.get_tx_rate()
         on_samples = max(1, int(sample_rate * pulse_width_s))
@@ -181,8 +239,9 @@ class B210Controller:
         else:
             freq_list = sweep.freq_list_hz
 
+        mode_str = "MOCK " if self._mock_mode else ""
         results = []
-        print(f"[B210] Starting sweep: {freq_list[0]/1e6:.3f} ~ {freq_list[-1]/1e6:.3f} MHz "
+        print(f"[B210] {mode_str}Starting sweep: {freq_list[0]/1e6:.3f} ~ {freq_list[-1]/1e6:.3f} MHz "
               f"({len(freq_list)} points)")
 
         total = len(freq_list) * sweep.repetitions
@@ -194,7 +253,7 @@ class B210Controller:
                 self._last_sweep_freq = freq
                 idx += 1
 
-        print(f"[B210] Sweep complete: {total} frequency hops")
+        print(f"[B210] {mode_str}Sweep complete: {total} frequency hops")
         return results
 
     def _calc_esr_field(self, freq_zero_hz: float) -> float:
@@ -239,6 +298,20 @@ class B210Controller:
         self._corr_taus = np.linspace(t_corr_range[0], t_corr_range[1], n_steps)
 
     def get_device_info(self) -> dict:
+        if self._mock_mode:
+            return {
+                "status": "connected (mock)",
+                "mboard_name": "B210mini (simulated)",
+                "tx_freq_hz": self._current_freq_hz,
+                "tx_gain_db": self._current_gain_db,
+                "tx_rate_hz": self._config.sample_rate_hz,
+                "master_clock_rate_hz": self._config.master_clock_rate_hz,
+                "clock_source": self._config.clock_source,
+                "time_source": self._config.time_source,
+                "ref_locked": True,
+                "gps_locked": False,
+            }
+
         if self._usrp is None:
             return {"status": "disconnected"}
 
@@ -259,15 +332,20 @@ class B210Controller:
     def close(self):
         self.stop_tx()
 
-        if self._usrp:
+        if not self._mock_mode and self._usrp:
             del self._usrp
             self._usrp = None
         print("[B210] Device closed")
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="B210 controller test")
+    parser.add_argument("--mock", action="store_true", help="Use mock mode (no hardware)")
+    args = parser.parse_args()
+
     config = B210TxConfig(freq_hz=2.87e9, tx_gain_db=70.0)
-    b210 = B210Controller(config)
+    b210 = B210Controller(config, mock_mode=args.mock)
 
     if b210.connect():
         info = b210.get_device_info()
