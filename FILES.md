@@ -8,6 +8,7 @@ hardware/pl/
 ├── clock/clk_gen.v            # 时钟管理模块 (50MHz→32MHz/10MHz/1Hz PPS)
 ├── bus/axi_lite_slave.v       # AXI4-Lite 从机模块 (19个寄存器)
 ├── pulse/pulse_gen.v           # 四路可编程脉冲生成模块
+├── sequence/sequence_fsm.v    # 序列状态机模块（新增！）
 ├── phase/mw_phase_gen.v        # 微波IQ相位控制模块
 ├── adc/ad9280_driver.v         # AD9280 ADC驱动模块
 └── top/
@@ -167,7 +168,9 @@ docs/
 ├── SOFTWARE_READY.md            # 软件就绪说明
 ├── COMPLETE_PULSE_REQUIREMENTS.md # 完整脉冲需求分析
 ├── TRUE_ARCHITECTURE_ANALYSIS.md # 真实架构分析
-└── PL_PULSE_SEQUENCE_ANALYSIS.md # PL脉冲序列分析
+├── PL_PULSE_SEQUENCE_ANALYSIS.md # PL脉冲序列分析
+├── STATE_MACHINE_ARCHITECTURE.md # 状态机模块架构设计（新增！）
+└── STATE_MACHINE_DEV_GUIDE.md   # 状态机开发详细流程（新增！）
 ```
 
 ## 外部参考 reference/
