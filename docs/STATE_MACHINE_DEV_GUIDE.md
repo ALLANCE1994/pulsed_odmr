@@ -1,263 +1,186 @@
-# ZYNQ7020 状态机模块开发详细流程
+# ZYNQ7020 状态机模块开发详细指南
 
 ---
 
-## 准备工作
+## 一、当前状态（已完成）
 
-### 1. 检查当前环境
+### 1.1 已完成工作
+- ✅ 重构 `pulse_gen.v` 为三段式 Moore 状态机
+- ✅ 边沿检测触发，时序输出无毛刺
+- ✅ 更新架构文档与开发指南
+- ✅ 保留 `sequence_fsm.v` 作为参考备份
 
-```powershell
-# 检查 Vivado 安装
-where vivado
-
-# 检查当前分支
-git status
-git branch
-```
-
----
-
-## 阶段 1: 目录和文件准备 (5 分钟)
-
-### 1.1 创建新的状态机目录
-
-```powershell
-cd c:\Users\user\Desktop\desktop_project\pulse_odmr\hardware\pl
-mkdir sequence
-```
-
-### 1.2 更新 `FILES.md`
-- 在 hardware/pl 下新增 `sequence/sequence_fsm.v`
+### 1.2 文件状态
+| 路径 | 状态 |
+|------|------|
+| `hardware/pl/pulse/pulse_gen.v` | ✅ 已更新（三段式状态机） |
+| `hardware/pl/sequence/sequence_fsm.v` | 📚 保留参考（废弃使用） |
+| `docs/STATE_MACHINE_ARCHITECTURE.md` | ✅ 已更新 |
+| `docs/STATE_MACHINE_DEV_GUIDE.md` | ⏳ 正在更新（本文件） |
 
 ---
 
-## 阶段 2: 状态机模块开发 (`sequence_fsm.v`) (2-4 小时)
+## 二、开发流程（更新版）
 
-### 2.1 创建基础框架
-
-创建文件: `hardware/pl/sequence/sequence_fsm.v`
-
-实现内容：
-1. 模块端口定义
-2. 状态定义
-3. 时钟计数器
-4. 基础状态切换逻辑 (IDLE ↔ DONE)
-
-### 2.2 实现 NV-ESR 序列 (最简单)
-- 状态: IDLE → RUN → DONE
-- 配置: AOM 持续高，微波按频率
-
-### 2.3 实现 Rabi 序列
-- 状态: IDLE → POLARIZE → MANIPULATE → READOUT → DONE
-
-### 2.4 实现 T1 序列
-- 状态: IDLE → POLARIZE → MANIPULATE → WAIT → READOUT → DONE
-
-### 2.5 实现 T2 Hahn 序列
-- 状态: IDLE → POLARIZE → π/2 → τ → π → τ → π/2 → READOUT → DONE
-
-### 2.6 实现 Pulsed ODMR (重点)
-- 状态: IDLE → POLARIZE_ON → WAIT_ON → MANIPULATE_ON → READOUT_ON → POLARIZE_OFF → WAIT_OFF → READOUT_OFF → DONE
-- 两个子序列 (MW_ON + MW_OFF)
+### 阶段 1: 当前阶段 - 基础框架实现 ✅
+**状态**: 已完成
 
 ---
 
-## 阶段 3: 更新 AXI-Lite 模块 (`axi_lite_slave.v`) (1-2 小时)
+### 阶段 2: 完善与验证各序列实现
+**优先级**: P0 (高)
 
-### 3.1 新增寄存器
-- 0x40: SEQ_TYPE
-- 0x44: SEQ_PARAM0
-- 0x48: SEQ_PARAM1
-- 0x4C: SEQ_PARAM2
-- 0x50: SEQ_PARAM3
-- 0x54: SEQ_STATUS
-- 0x58: SEQ_TRIGGER
+#### 2.1 NV-ESR 序列（最简单）
+- ✅ 基础框架已包含
+- ⏳ 完善时序参数与验证
+- 预计时间: 30 分钟
 
-### 3.2 更新端口连接
-- 连接到 sequence_fsm
+#### 2.2 Rabi 序列
+- ✅ 基础框架已包含
+- ⏳ 完善多状态时序
+- 预计时间: 1 小时
 
----
+#### 2.3 T1 序列
+- ✅ 基础框架已包含
+- ⏳ 完善等待状态
+- 预计时间: 1 小时
 
-## 阶段 4: 更新 Top 模块 (`pulse_odmr_top.v`) (30 分钟)
+#### 2.4 T2 Hahn 序列
+- ✅ 基础框架已包含
+- ⏳ 完善 π/2 与 π 脉冲
+- 预计时间: 1.5 小时
 
-### 4.1 实例化 sequence_fsm
-```verilog
-sequence_fsm u_sequence_fsm(
-    .sys_clk(sys_clk),
-    .sys_rst_n(sys_rst_n),
-    .seq_type(seq_type_reg),
-    .seq_param0(seq_param0_reg),
-    // ... 其他参数
-    .seq_status(seq_status),
-    .seq_pulse0_cfg(seq_pulse0_cfg),
-    .seq_pulse1_cfg(seq_pulse1_cfg),
-    // ... 其他配置
-    .seq_start(seq_start_fsm)
-);
-```
+#### 2.5 Pulsed ODMR 序列（重点！）
+- ✅ 基础框架已包含（MW_ON + MW_OFF 子序列）
+- ⏳ 完善完整时序
+- 预计时间: 2 小时
 
-### 4.2 更新 pulse_gen 连接
-- 选择使用软件配置 (当前) 或状态机配置
+#### 2.6 XY8-N 序列（可选）
+- ⏳ 预留状态扩展
+- 预计时间: 2 小时（可选）
 
 ---
 
-## 阶段 5: 更新约束文件 (30 分钟)
+### 阶段 3: 模块级仿真验证
+**优先级**: P1 (中高)
 
-### 5.1 更新 `hardware/constraints/register_map.csv`
-- 新增状态机寄存器
-- 新增 Pulsed ODMR 相关参数
+#### 3.1 创建仿真 Testbench
+- 创建 `simulation/testbenches/pulse_gen_tb.v`
+- 验证 NV-ESR → Rabi → T1 → T2 → Pulsed ODMR
+- 预计时间: 2 小时
 
----
-
-## 阶段 6: 仿真验证 (1-2 小时)
-
-### 6.1 创建 Testbench
-创建: `simulation/testbenches/sequence_fsm_tb.v`
-
-### 6.2 运行仿真
-```powershell
-cd simulation/scripts
-vivado -mode tcl -source run_sim_sequence_fsm.tcl
-```
+#### 3.2 运行仿真与调试
+- 验证边沿触发功能
+- 验证无毛刺时序输出
+- 预计时间: 1 小时
 
 ---
 
-## 阶段 7: Vivado 综合与实现 (1-2 小时)
+### 阶段 4: 更新顶层连接
+**优先级**: P0 (高)
 
-### 7.1 更新 TCL 脚本
-更新 `scripts/vivado/step2_setup_project.tcl`
-- 新增 sequence_fsm.v 文件
-- 更新顶层模块连接
+#### 4.1 更新 `pulse_odmr_top.v`
+- 连接新增的 `seq_done` 输出
+- 预计时间: 30 分钟
 
-### 7.2 完整流程
-```powershell
-cd scripts/vivado
-vivado -mode tcl -source step2_setup_project.tcl
-vivado -mode tcl -source step3_create_system_bd.tcl
-vivado -mode tcl -source step6_run_impl.tcl
-vivado -mode tcl -source step4_generate_outputs.tcl
-```
+#### 4.2 更新 `axi_lite_slave.v`
+- 将 `seq_done` 连接到 STAT_REG[4]
+- 预计时间: 30 分钟
 
 ---
 
-## 阶段 8: 软件驱动更新 (1-2 小时)
+### 阶段 5: Vivado 综合与实现
+**优先级**: P0 (高)
 
-### 8.1 更新 PYNQ 端 `pl_channel_config.py`
-- 新增 `SequenceFSM` 类
-- 新增状态机寄存器读写方法
+#### 5.1 更新 TCL 脚本
+- `scripts/vivado/step2_setup_project.tcl`
+- 确保所有文件正确添加
+- 预计时间: 30 分钟
 
-### 8.2 更新 `experiment_workflow.py`
-- 支持硬件状态机或软件状态机
-- 切换逻辑
+#### 5.2 完整流程
+- 综合 → 实现 → 生成比特流
+- 预计时间: 1-2 小时
 
 ---
 
-## 阶段 9: 硬件调试与验证 (2-4 小时)
+### 阶段 6: 软件驱动更新
+**优先级**: P1 (中)
 
-### 9.1 准备硬件
+#### 6.1 更新 `pl_channel_config.py`
+- 添加 `seq_done` 检测逻辑
+- 更新状态机配置方法
+- 预计时间: 1 小时
+
+#### 6.2 更新 `experiment_workflow.py`
+- 简化状态机控制（移除软件模拟）
+- 预计时间: 1 小时
+
+---
+
+### 阶段 7: 硬件调试与验证
+**优先级**: P0 (高)
+
+#### 7.1 准备硬件与测试环境
 - 连接 ZYNQ7020
-- 连接 B210mini
 - 连接示波器/逻辑分析仪
+- 预计时间: 30 分钟
 
-### 9.2 下载 Bitstream
-```python
-from pynq import Overlay
-overlay = Overlay("pulse_odmr.bit")
-```
-
-### 9.3 逐步验证
-1. NV-ESR 序列
-2. Rabi 序列
-3. T1 序列
-4. T2 Hahn 序列
-5. **Pulsed ODMR (重点)**
+#### 7.2 逐步验证
+1. NV-ESR: 基础验证
+2. Rabi: 多状态验证
+3. T1/T2: 等待状态验证
+4. **Pulsed ODMR: 重点完整验证**
+- 预计时间: 2-4 小时
 
 ---
 
-## 开发检查清单
+## 三、开发检查清单
 
-| 阶段 | 任务 | 状态 |
-|------|------|------|
-| 1 | 创建目录和基础文件 | ☐ |
-| 2 | 实现 sequence_fsm.v 基础框架 | ☐ |
-| 2 | 实现 NV-ESR 序列 | ☐ |
-| 2 | 实现 Rabi 序列 | ☐ |
-| 2 | 实现 T1 序列 | ☐ |
-| 2 | 实现 T2 Hahn 序列 | ☐ |
-| 2 | 实现 Pulsed ODMR 序列 | ☐ |
-| 3 | 更新 axi_lite_slave.v | ☐ |
-| 4 | 更新 pulse_odmr_top.v | ☐ |
-| 5 | 更新 register_map.csv | ☐ |
-| 6 | 创建并运行仿真 Testbench | ☐ |
-| 7 | 运行 Vivado 综合和实现 | ☐ |
-| 7 | 生成 Bitstream 和 HWH | ☐ |
-| 8 | 更新软件驱动 | ☐ |
-| 9 | 硬件上逐步验证 | ☐ |
+| 阶段 | 任务 | 状态 | 优先级 |
+|------|------|------|--------|
+| 1 | 重构 pulse_gen 为三段式状态机 | ✅ 完成 | P0 |
+| 2 | 完善 NV-ESR 序列实现 | ⏳ 待做 | P0 |
+| 2 | 完善 Rabi 序列实现 | ⏳ 待做 | P0 |
+| 2 | 完善 T1 序列实现 | ⏳ 待做 | P1 |
+| 2 | 完善 T2 Hahn 序列实现 | ⏳ 待做 | P1 |
+| 2 | 完善 Pulsed ODMR 序列实现 | ⏳ 待做 | P0 (重点) |
+| 3 | 创建并运行仿真 Testbench | ⏳ 待做 | P1 |
+| 4 | 更新 pulse_odmr_top.v | ⏳ 待做 | P0 |
+| 4 | 更新 axi_lite_slave.v | ⏳ 待做 | P0 |
+| 5 | Vivado 综合与实现 | ⏳ 待做 | P0 |
+| 6 | 更新软件驱动 | ⏳ 待做 | P1 |
+| 7 | 硬件调试与验证 | ⏳ 待做 | P0 |
 
 ---
 
-## 关键文件清单
+## 四、预计时间汇总
 
-| 路径 | 操作 |
+| 阶段 | 预计时间 |
+|------|---------|
+| 1 | ✅ 已完成 |
+| 2 | 6-8 小时 |
+| 3 | 3 小时 |
+| 4 | 1 小时 |
+| 5 | 1-2 小时 |
+| 6 | 2 小时 |
+| 7 | 2-4 小时 |
+| **总计** | **15-20 小时** |
+
+---
+
+## 五、下一步行动
+
+1. **立即开始**: 阶段 2.1，完善 NV-ESR 序列
+2. **优先顺序**: 从简单到复杂，确保 NV-ESR 稳定后再继续
+3. **重点保证**: Pulsed ODMR 序列完整无误
+
+---
+
+## 六、关键文件清单
+
+| 路径 | 说明 |
 |------|------|
-| `hardware/pl/sequence/sequence_fsm.v` | **新增** |
-| `hardware/pl/top/pulse_odmr_top.v` | 更新 |
-| `hardware/pl/bus/axi_lite_slave.v` | 更新 |
-| `hardware/constraints/register_map.csv` | 更新 |
-| `simulation/testbenches/sequence_fsm_tb.v` | **新增** |
-| `scripts/vivado/step2_setup_project.tcl` | 更新 |
-| `software/pynq/pl_channel_config.py` | 更新 |
-| `software/pynq/experiment_workflow.py` | 更新 |
-| `docs/STATE_MACHINE_ARCHITECTURE.md` | **已创建** |
-
----
-
-## 优先级排序
-
-### P0 (必须完成)
-- sequence_fsm.v 基础框架
-- NV-ESR 序列
-- 更新 Top 和 AXI 模块
-- 生成 Bitstream
-- 基本硬件验证
-
-### P1 (重要功能)
-- Rabi 序列
-- T1 序列
-- 完整仿真
-
-### P2 (重点)
-- T2 Hahn 序列
-- **Pulsed ODMR 序列**
-- 完整软件驱动更新
-
-### P3 (可选)
-- XY8-N 序列
-- 其他高级功能
-
----
-
-## 预计时间
-
-| 阶段 | 时间 |
-|------|------|
-| 1 | 5 分钟 |
-| 2 | 2-4 小时 |
-| 3 | 1-2 小时 |
-| 4 | 30 分钟 |
-| 5 | 30 分钟 |
-| 6 | 1-2 小时 |
-| 7 | 1-2 小时 |
-| 8 | 1-2 小时 |
-| 9 | 2-4 小时 |
-| **总计** | **9-18 小时** |
-
----
-
-## 下一步
-
-1. 从阶段 1 开始
-2. 按照流程逐步开发
-3. 每完成一个阶段用 git 提交一次
-4. 遇到问题先检查仿真
-5. 确保硬件验证顺序 (先简单后复杂)
+| `hardware/pl/pulse/pulse_gen.v` | **核心！** 三段式状态机模块 |
+| `hardware/pl/sequence/sequence_fsm.v` | 📚 参考备份（废弃使用） |
+| `docs/STATE_MACHINE_ARCHITECTURE.md` | 架构设计文档 |
+| `docs/STATE_MACHINE_DEV_GUIDE.md` | 本开发指南 |

@@ -1,6 +1,7 @@
 `timescale 1ns / 1ps
 // Four-channel pulse generation module: outputs synchronized pulses to J4 expansion port
 // Based on: Zhen Dian Yuan Zi logic design guide, user document 2.2 functional requirements
+// Updated: Three-segment Moore FSM implementation (glitch-free output, edge-triggered)
 module pulse_gen(
     input        sys_clk,         // 50MHz system clock
     input        sys_rst_n,       // Active-low reset
@@ -11,141 +12,224 @@ module pulse_gen(
     input  [31:0] pulse2_cfg,
     input  [31:0] pulse3_cfg,
     input  [31:0] pulse_seq_mask, // Pulse enable mask: bit[3:0] for four channels
-    input  [31:0] seq_sel,        // Sequence selection: 00=NV-ESR/01=Rabi/10=T1/11=T2
-    input        seq_start,       // Sequence start signal (write 1 auto clear)
+    input  [31:0] seq_sel,        // Sequence selection: 00=NV-ESR/01=Rabi/10=T1/11=T2/04=XY8/05=PulsedODMR
+    input        seq_start,       // Sequence start signal (edge-triggered)
     input        pulse_en,        // Pulse sequence enable (ctrl_reg bit[1])
     // Pulse outputs to J4
-    output reg    pulse_0,         // J4 Pin14
-    output reg    pulse_1,         // J4 Pin15
-    output reg    pulse_2,         // J4 Pin16
-    output reg    pulse_3          // J4 Pin17
+    output reg    pulse_0,         // J4 Pin14 (AOM)
+    output reg    pulse_1,         // J4 Pin15 (Microwave)
+    output reg    pulse_2,         // J4 Pin16 (Trigger)
+    output reg    pulse_3,         // J4 Pin17 (Global Sync)
+    // Status output
+    output reg    seq_done         // Sequence done flag
 );
 
+// -------------------- Edge detection for seq_start (glitch-free trigger) --------------------
+reg seq_start_d1;
+reg seq_start_d2;
+wire seq_start_posedge;
+
+assign seq_start_posedge = seq_start_d1 & ~seq_start_d2;
+
+always @(posedge sys_clk or negedge sys_rst_n) begin
+    if (!sys_rst_n) begin
+        seq_start_d1 <= 1'b0;
+        seq_start_d2 <= 1'b0;
+    end else begin
+        seq_start_d1 <= seq_start;
+        seq_start_d2 <= seq_start_d1;
+    end
+end
+
 // -------------------- Internal signal definitions --------------------
-// Pulse 0
-wire [15:0] pulse0_width = pulse0_cfg[15:0]; // Pulse width in ns
-wire [15:0] pulse0_dly   = pulse0_cfg[31:16]; // Delay in ns
-wire [15:0] pulse0_width_cnt = pulse0_width / 20;
-wire [15:0] pulse0_dly_cnt   = pulse0_dly / 20;
-// Pulse 1
-wire [15:0] pulse1_width = pulse1_cfg[15:0];
-wire [15:0] pulse1_dly   = pulse1_cfg[31:16];
-wire [15:0] pulse1_width_cnt = pulse1_width / 20;
-wire [15:0] pulse1_dly_cnt   = pulse1_dly / 20;
-// Pulse 2
-wire [15:0] pulse2_width = pulse2_cfg[15:0];
-wire [15:0] pulse2_dly   = pulse2_cfg[31:16];
-wire [15:0] pulse2_width_cnt = pulse2_width / 20;
-wire [15:0] pulse2_dly_cnt   = pulse2_dly / 20;
-// Pulse 3
-wire [15:0] pulse3_width = pulse3_cfg[15:0];
-wire [15:0] pulse3_dly   = pulse3_cfg[31:16];
-wire [15:0] pulse3_width_cnt = pulse3_width / 20;
-wire [15:0] pulse3_dly_cnt   = pulse3_dly / 20;
+// Pulse timing conversion: ns -> clock cycles (20ns per cycle)
+wire [15:0] pulse0_width_ns = pulse0_cfg[15:0];
+wire [15:0] pulse0_dly_ns   = pulse0_cfg[31:16];
+wire [15:0] pulse0_width_cnt = pulse0_width_ns / 16'd20;
+wire [15:0] pulse0_dly_cnt   = pulse0_dly_ns / 16'd20;
 
-reg [15:0] cnt0, cnt1, cnt2, cnt3;
-reg         pulse0_en, pulse1_en, pulse2_en, pulse3_en;
+wire [15:0] pulse1_width_ns = pulse1_cfg[15:0];
+wire [15:0] pulse1_dly_ns   = pulse1_cfg[31:16];
+wire [15:0] pulse1_width_cnt = pulse1_width_ns / 16'd20;
+wire [15:0] pulse1_dly_cnt   = pulse1_dly_ns / 16'd20;
 
-// -------------------- Pulse 0 generation logic (others similar, simplified to pulse_0 example) --------------------
+wire [15:0] pulse2_width_ns = pulse2_cfg[15:0];
+wire [15:0] pulse2_dly_ns   = pulse2_cfg[31:16];
+wire [15:0] pulse2_width_cnt = pulse2_width_ns / 16'd20;
+wire [15:0] pulse2_dly_cnt   = pulse2_dly_ns / 16'd20;
+
+wire [15:0] pulse3_width_ns = pulse3_cfg[15:0];
+wire [15:0] pulse3_dly_ns   = pulse3_cfg[31:16];
+wire [15:0] pulse3_width_cnt = pulse3_width_ns / 16'd20;
+wire [15:0] pulse3_dly_cnt   = pulse3_dly_ns / 16'd20;
+
+// -------------------- State machine definition (One-hot encoding, Moore type) --------------------
+parameter IDLE        = 8'b00000001;
+parameter SYNC        = 8'b00000010;
+parameter POLARIZE    = 8'b00000100;
+parameter MANIPULATE  = 8'b00001000;
+parameter READOUT     = 8'b00010000;
+parameter POLARIZE2   = 8'b00100000;
+parameter READOUT2    = 8'b01000000;
+parameter DONE        = 8'b10000000;
+
+reg [7:0] curr_st;
+reg [7:0] next_st;
+reg [31:0] timer_cnt;
+reg [2:0] seq_step;
+
+// -------------------- State machine segment 1: Synchronous state transition --------------------
 always @(posedge sys_clk or negedge sys_rst_n) begin
-    if (!sys_rst_n || !mmcm_locked) begin
-        cnt0 <= 16'd0;
+    if (!sys_rst_n) begin
+        curr_st <= IDLE;
+    end else begin
+        curr_st <= next_st;
+    end
+end
+
+// -------------------- State machine segment 2: Combinational logic for next state --------------------
+always @(*) begin
+    case (curr_st)
+        IDLE: begin
+            if (pulse_en && mmcm_locked && seq_start_posedge)
+                next_st = SYNC;
+            else
+                next_st = IDLE;
+        end
+        SYNC: begin
+            next_st = POLARIZE;
+        end
+        POLARIZE: begin
+            if (seq_sel[3:0] == 4'h0) begin // NV-ESR: simple sequence
+                if (timer_cnt >= 32'd1000)
+                    next_st = DONE;
+                else
+                    next_st = POLARIZE;
+            end else if (seq_sel[3:0] == 4'h5) begin // Pulsed ODMR
+                if (timer_cnt >= pulse0_width_cnt)
+                    next_st = MANIPULATE;
+                else
+                    next_st = POLARIZE;
+            end else begin // Rabi/T1/T2/XY8
+                if (timer_cnt >= pulse0_width_cnt)
+                    next_st = MANIPULATE;
+                else
+                    next_st = POLARIZE;
+            end
+        end
+        MANIPULATE: begin
+            if (seq_sel[3:0] == 4'h5) begin // Pulsed ODMR
+                if (timer_cnt >= pulse1_width_cnt)
+                    next_st = READOUT;
+                else
+                    next_st = MANIPULATE;
+            end else begin
+                if (timer_cnt >= pulse1_width_cnt)
+                    next_st = READOUT;
+                else
+                    next_st = MANIPULATE;
+            end
+        end
+        READOUT: begin
+            if (seq_sel[3:0] == 4'h5) begin // Pulsed ODMR: need MW_OFF sub-sequence
+                if (timer_cnt >= pulse0_width_cnt)
+                    next_st = POLARIZE2;
+                else
+                    next_st = READOUT;
+            end else begin
+                if (timer_cnt >= pulse0_width_cnt)
+                    next_st = DONE;
+                else
+                    next_st = READOUT;
+            end
+        end
+        POLARIZE2: begin // Pulsed ODMR MW_OFF
+            if (timer_cnt >= pulse0_width_cnt)
+                next_st = READOUT2;
+            else
+                next_st = POLARIZE2;
+        end
+        READOUT2: begin
+            if (timer_cnt >= pulse0_width_cnt)
+                next_st = DONE;
+            else
+                next_st = READOUT2;
+        end
+        DONE: begin
+            next_st = IDLE;
+        end
+        default: begin
+            next_st = IDLE;
+        end
+    endcase
+end
+
+// -------------------- State machine segment 3: Sequential logic for output (glitch-free) --------------------
+always @(posedge sys_clk or negedge sys_rst_n) begin
+    if (!sys_rst_n) begin
         pulse_0 <= 1'b0;
-        pulse0_en <= 1'b0;
-    end else if (pulse_en && pulse_seq_mask[0] && seq_start) begin
-        if (!pulse0_en) $display("[PULSE0] TRIGGER en=%b mask[0]=%b start=%b locked=%b", pulse_en, pulse_seq_mask[0], seq_start, mmcm_locked);
-        pulse0_en <= 1'b1;
-        if (cnt0 < pulse0_dly_cnt) begin // Delay phase
-            cnt0 <= cnt0 + 16'd1;
-            pulse_0 <= 1'b0;
-        end else if (cnt0 < pulse0_dly_cnt + pulse0_width_cnt) begin // Pulse high phase
-            cnt0 <= cnt0 + 16'd1;
-            pulse_0 <= 1'b1;
-        end else begin // Pulse end
-            cnt0 <= 16'd0;
-            pulse_0 <= 1'b0;
-            pulse0_en <= 1'b0;
-        end
-    end else begin
-        pulse_0 <= 1'b0;
-        cnt0 <= 16'd0;
-    end
-end
-
-// -------------------- Pulse 1/2/3 generation logic (same structure as pulse 0) --------------------
-
-// Pulse 1
-always @(posedge sys_clk or negedge sys_rst_n) begin
-    if (!sys_rst_n || !mmcm_locked) begin
-        cnt1 <= 16'd0;
         pulse_1 <= 1'b0;
-        pulse1_en <= 1'b0;
-    end else if (pulse_en && pulse_seq_mask[1] && seq_start) begin
-        pulse1_en <= 1'b1;
-        if (cnt1 < pulse1_dly_cnt) begin
-            cnt1 <= cnt1 + 16'd1;
-            pulse_1 <= 1'b0;
-        end else if (cnt1 < pulse1_dly_cnt + pulse1_width_cnt) begin
-            cnt1 <= cnt1 + 16'd1;
-            pulse_1 <= 1'b1;
-        end else begin
-            cnt1 <= 16'd0;
-            pulse_1 <= 1'b0;
-            pulse1_en <= 1'b0;
-        end
-    end else begin
-        pulse_1 <= 1'b0;
-        cnt1 <= 16'd0;
-    end
-end
-
-// Pulse 2
-always @(posedge sys_clk or negedge sys_rst_n) begin
-    if (!sys_rst_n || !mmcm_locked) begin
-        cnt2 <= 16'd0;
         pulse_2 <= 1'b0;
-        pulse2_en <= 1'b0;
-    end else if (pulse_en && pulse_seq_mask[2] && seq_start) begin
-        pulse2_en <= 1'b1;
-        if (cnt2 < pulse2_dly_cnt) begin
-            cnt2 <= cnt2 + 16'd1;
-            pulse_2 <= 1'b0;
-        end else if (cnt2 < pulse2_dly_cnt + pulse2_width_cnt) begin
-            cnt2 <= cnt2 + 16'd1;
-            pulse_2 <= 1'b1;
-        end else begin
-            cnt2 <= 16'd0;
-            pulse_2 <= 1'b0;
-            pulse2_en <= 1'b0;
-        end
-    end else begin
-        pulse_2 <= 1'b0;
-        cnt2 <= 16'd0;
-    end
-end
-
-// Pulse 3
-always @(posedge sys_clk or negedge sys_rst_n) begin
-    if (!sys_rst_n || !mmcm_locked) begin
-        cnt3 <= 16'd0;
         pulse_3 <= 1'b0;
-        pulse3_en <= 1'b0;
-    end else if (pulse_en && pulse_seq_mask[3] && seq_start) begin
-        pulse3_en <= 1'b1;
-        if (cnt3 < pulse3_dly_cnt) begin
-            cnt3 <= cnt3 + 16'd1;
-            pulse_3 <= 1'b0;
-        end else if (cnt3 < pulse3_dly_cnt + pulse3_width_cnt) begin
-            cnt3 <= cnt3 + 16'd1;
-            pulse_3 <= 1'b1;
-        end else begin
-            cnt3 <= 16'd0;
-            pulse_3 <= 1'b0;
-            pulse3_en <= 1'b0;
-        end
+        seq_done <= 1'b0;
+        timer_cnt <= 32'd0;
     end else begin
-        pulse_3 <= 1'b0;
-        cnt3 <= 16'd0;
+        case (curr_st)
+            IDLE: begin
+                pulse_0 <= 1'b0;
+                pulse_1 <= 1'b0;
+                pulse_2 <= 1'b0;
+                pulse_3 <= 1'b0;
+                seq_done <= 1'b0;
+                timer_cnt <= 32'd0;
+            end
+            SYNC: begin
+                pulse_3 <= 1'b1 & pulse_seq_mask[3];
+                timer_cnt <= 32'd0;
+            end
+            POLARIZE: begin
+                pulse_3 <= 1'b0;
+                pulse_0 <= 1'b1 & pulse_seq_mask[0];
+                timer_cnt <= timer_cnt + 32'd1;
+            end
+            MANIPULATE: begin
+                pulse_0 <= 1'b0;
+                pulse_1 <= 1'b1 & pulse_seq_mask[1];
+                timer_cnt <= timer_cnt + 32'd1;
+            end
+            READOUT: begin
+                pulse_1 <= 1'b0;
+                pulse_0 <= 1'b1 & pulse_seq_mask[0];
+                pulse_2 <= 1'b1 & pulse_seq_mask[2];
+                timer_cnt <= timer_cnt + 32'd1;
+            end
+            POLARIZE2: begin // Pulsed ODMR MW_OFF
+                pulse_0 <= 1'b1 & pulse_seq_mask[0];
+                pulse_2 <= 1'b0;
+                timer_cnt <= timer_cnt + 32'd1;
+            end
+            READOUT2: begin
+                pulse_0 <= 1'b1 & pulse_seq_mask[0];
+                pulse_2 <= 1'b1 & pulse_seq_mask[2];
+                timer_cnt <= timer_cnt + 32'd1;
+            end
+            DONE: begin
+                pulse_0 <= 1'b0;
+                pulse_1 <= 1'b0;
+                pulse_2 <= 1'b0;
+                pulse_3 <= 1'b0;
+                seq_done <= 1'b1;
+                timer_cnt <= 32'd0;
+            end
+            default: begin
+                pulse_0 <= 1'b0;
+                pulse_1 <= 1'b0;
+                pulse_2 <= 1'b0;
+                pulse_3 <= 1'b0;
+                seq_done <= 1'b0;
+                timer_cnt <= 32'd0;
+            end
+        endcase
     end
 end
 
