@@ -1,7 +1,7 @@
 set proj_root [file normalize [file dirname [info script]]/../..]
-set proj_dir  [file join $proj_root "vivado_new" "project"]
+set proj_dir  [file join $proj_root "vivado_new2" "project"]
 set part      "xc7z020clg400-2"
-set ip_repo   [file join $proj_root "vivado_new" "ip_package" "pulse_odmr_ip"]
+set ip_repo   [file join $proj_root "vivado_new2" "ip_package" "pulse_odmr_ip"]
 set rtl_dir   [file join $proj_root "hardware" "pl"]
 set xdc_dir   [file join $proj_root "hardware" "constraints"]
 set sim_dir   [file join $proj_root "simulation" "testbenches"]

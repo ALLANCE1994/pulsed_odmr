@@ -4,7 +4,7 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $projRoot = Split-Path -Parent (Split-Path -Parent $scriptDir)
 
 $vivadoPath = "C:\Xilinx\Vivado\2020.2\bin\vivado.bat"
-$logDir = Join-Path $projRoot "vivado_new" "logs"
+$logDir = Join-Path $projRoot "vivado_new2" "logs"
 
 if (!(Test-Path $logDir)) {
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null

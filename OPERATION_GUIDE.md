@@ -21,7 +21,7 @@
 | 5 | 长通滤光片 | FELH0650 | Thorlabs | 透过 >650nm 荧光，截止 532nm 泵浦光 | 无需供电 |
 | 6 | 物镜 | 40X/0.65NA 或同级 | Olympus/Nikon | 激光聚焦与荧光收集 | 无需供电 |
 | 7 | APD 探测器 | APD440A2 或同级 | Thorlabs | 单光子计数级荧光探测，DC-1MHz 带宽 | ±12V DC |
-| 8 | 正点原子 ADDA 模块 | ATK-HS-ADDA（3PA9280）| 正点原子 | AD9280 8位 32MSPS ADC，采集 APD 输出 | 5V DC（J4 供电）|
+| 8 | 正点原子 ADDA 模块 | ATK-HS-ADDA（3PA9280）| 正点原子 | AD9280 8位 32MSPS ADC，采集 APD 输出 | 5V DC（J3 供电）|
 | 9 | ZYNQ-7020 开发板 | 领航者 ZYNQ-7020 | 正点原子 | 脉冲时序生成 + ADC 驱动 + PS 端数据处理 | 5V DC/12V DC |
 | 10 | B210mini USRP | B210mini | Ettus Research | 70MHz-6GHz 微波源，软件定义射频收发 | USB 3.0 供电 + 6V DC |
 | 11 | 微波开关 | ZASWA-2-50DR+ | Mini-Circuits | SPDT 吸收式微波开关，DC-5GHz，&lt;10ns 切换 | 5V DC/0V 逻辑 |
@@ -80,10 +80,10 @@
 | ADC 芯片 | AD9280（Analog Devices）| 8 位并行，32MSPS 最大采样率 |
 | 输入通道 | AD_IN（SMA）| BNC-SMA 转接线连接 APD 输出 |
 | 输入电压范围 | 0~2Vp-p（可由 REF 调整）| 匹配 APD 输出电压摆幅 |
-| 采样时钟 | 32MHz | 由 ZYNQ J4 Pin33(W14) adc_clk 提供 |
-| 数据接口 | 8bit 并行 + OTR 超量程 | 连接 J4 Pin5-13（AD_DATA + AD_OTR）|
+| 采样时钟 | 32MHz | 由 ZYNQ J3 Pin14(P18) adc_clk 提供 |
+| 数据接口 | 8bit 并行 + OTR 超量程 | 连接 J3 Pin5-13（AD_DATA + AD_OTR）|
 | DA 部分 | AD9708 | 已禁用，模块上 DA 不连接，DA_CLK/DA_DATA 悬空 |
-| 供电 | 5V DC | 由 J4 Pin40 供电 |
+| 供电 | 5V DC | 由 J3 Pin40 供电 |
 
 #### 1.2.6 APD 探测器（Thorlabs APD440A2 或同级）
 | 参数名称 | 典型值 | 备注 |
@@ -104,18 +104,28 @@
 | 关键库 | uhd, numpy, scipy | 安装见 requirements_pc.txt |
 | 角色 | REST API 服务器（b210_server.py）+ UHD 驱动 | - |
 
-### 1.3 FPGA 引脚连接（J4 扩展口）
+### 1.3 FPGA 引脚连接
+
+> **迁移说明 (2026-06-01)**: ADDA模块已从J4迁移至J3扩展口。
+
+**J4 扩展口**（时钟、微波、脉冲输出）：
 | J4 引脚 | 连接到 | 信号说明 |
 |---------|--------|---------|
 | Pin 1 (V5) | B210mini REF IN (SMA) | 10MHz 参考时钟输出 |
 | Pin 2 (T11) | B210mini PPS IN (SMA) | 1Hz PPS 同步输出 |
+| Pin 3 (U5) | 微波 IQ | 微波 I 路输出 |
+| Pin 4 (T5) | 微波 IQ | 微波 Q 路输出 |
 | Pin 14 (V6) | AOM 驱动器 TTL 输入 | 脉冲0 - 激光调制 |
 | Pin 15 (Y7) | 微波开关 CTRL 输入 | 脉冲1 - 微波开关门控 |
 | Pin 16 (Y6) | 示波器/外设触发 | 脉冲2 - 触发输出 |
 | Pin 17 (Y9) | 全局同步/多板级联 | 脉冲3 - 全局同步 |
-| Pin 33 (W14) | 3PA9280 模块 AD_CLK | 32MHz ADC 采样时钟 |
-| Pin 5-12 (AD_DATA[0:7]) | 3PA9280 模块 AD_DATA[0:7] | 8位并行数据 |
-| Pin 13 (W6) | 3PA9280 模块 AD_OTR | 超量程指示 |
+
+**J3 扩展口**（ADDA模块 - AD9280 ADC）：
+| J3 引脚 | 连接到 | 信号说明 |
+|---------|--------|---------|
+| Pin 14 (P18) | 3PA9280 模块 AD_CLK | 32MHz ADC 采样时钟 |
+| Pin 5-12 (U19/N20/M19/M20/U20/T20/N18/P19) | 3PA9280 模块 AD_DATA[0:7] | 8位并行数据 |
+| Pin 13 (N17) | 3PA9280 模块 AD_OTR | 超量程指示 |
 | Pin 40 | 3PA9280 模块 +5V | ADC 模块供电 |
 | GND | 各模块共地 | 地线连接 |
 
@@ -140,9 +150,9 @@
 | 2 | ZYNQ J4 Pin2(T11) pps_clk | B210mini PPS IN (SMA) | SMA 同轴电缆 | 50Ω，1Hz 秒脉冲 |
 | 3 | ZYNQ J4 Pin14(V6) pulse_0 | AOM 驱动器 TTL 输入 | 杜邦线 | 3.3V TTL/5V 需电平转换 |
 | 4 | ZYNQ J4 Pin15(Y7) pulse_1 | 微波开关 CTRL 输入 | 杜邦线 | 3.3V TTL |
-| 5 | ZYNQ J4 Pin33(W14) adc_clk | 3PA9280 模块 AD_CLK | 杜邦线 | 32MHz 采样时钟 |
-| 6 | ZYNQ J4 Pin5-12(AD_DATA[0:7]) | 3PA9280 模块 AD_DATA[0:7] | 8 路杜邦线 | 8 位并行数据 |
-| 7 | ZYNQ J4 Pin13(W6) ad_otr | 3PA9280 模块 AD_OTR | 杜邦线 | 超量程指示 |
+| 5 | ZYNQ J3 Pin14(P18) adc_clk | 3PA9280 模块 AD_CLK | 杜邦线 | 32MHz 采样时钟 |
+| 6 | ZYNQ J3 Pin5-12(AD_DATA[0:7]) | 3PA9280 模块 AD_DATA[0:7] | 8 路杜邦线 | 8 位并行数据 |
+| 7 | ZYNQ J3 Pin13(N17) ad_otr | 3PA9280 模块 AD_OTR | 杜邦线 | 超量程指示 |
 | 8 | 3PA9280 模块 AD_IN | APD 探测器 | BNC-SMA 转接线 | 50Ω 输入阻抗 |
 | 9 | B210mini TX/RX (SMA) | 微波开关 J1 (SMA) | SMA 同轴电缆 | 50Ω，TX 信号入开关 |
 | 10 | 微波开关 J2 (SMA) | 微波放大器输入 (SMA) | SMA 同轴电缆 | 微波开关导通路径 |
@@ -151,7 +161,7 @@
 | 13 | ZYNQ 以太网口 | 以太网交换机 | RJ45 网线 | PS 端网络通信 |
 | 14 | 普通 PC 以太网口 | 以太网交换机 | RJ45 网线 | 上位机网络通信 |
 | 15 | ZYNQ 12V DC | 12V 电源适配器 | 专用电源适配器 | 开发板供电 |
-| 16 | 3PA9280 +5V | ZYNQ J4 Pin40 | 杜邦线 | 模块供电 |
+| 16 | 3PA9280 +5V | ZYNQ J3 Pin40 | 杜邦线 | 模块供电 |
 
 ### 1.5 光学路径连接
 ```
@@ -190,16 +200,16 @@ APD 探测器 ──电压信号──▶ 3PA9280 ADC ──荧光读取── �
 
 ### 1.7 时钟同步路径（同源时钟）
 ```
-ZYNQ PL 50MHz 母钟(U18) ──▶ MMCM(VCO=800MHz) ──┬──▶ 32MHz adc_clk ──▶ J4 Pin33 ──▶ 3PA9280 ADC 采样时钟
+ZYNQ PL 50MHz 母钟(U18) ──▶ MMCM(VCO=800MHz) ──┬──▶ 32MHz adc_clk ──▶ J3 Pin14(P18) ──▶ 3PA9280 ADC 采样时钟
                                                ├──▶ 10MHz ref_clk ──▶ J4 Pin1 ──▶ B210mini REF IN (SMA同轴)
                                                └──▶ 计数器分频(×50000000) ──▶ 1Hz PPS ──▶ J4 Pin2 ──▶ B210mini PPS IN (SMA同轴)
 ```
 
 ### 1.8 数据流路径
 ```
-APD 探测器 ──BNC-SMA──▶ 3PA9280 AD_IN ──8bit并行──▶ J4 Pin5-13(AD_DATA) ──▶ PL FIFO ──▶ AXI-DMA ──▶ PS DDR ──▶ PYNQ Python ──▶ ODMR谱线
+APD 探测器 ──BNC-SMA──▶ 3PA9280 AD_IN ──8bit并行──▶ J3 Pin5-13(AD_DATA) ──▶ PL FIFO ──▶ AXI-DMA ──▶ PS DDR ──▶ PYNQ Python ──▶ ODMR谱线
                                   │
-                            J4 Pin33 │ adc_clk 32MHz
+                            J3 Pin14(P18) │ adc_clk 32MHz
                                   ▼
                             PL AD9280 驱动
 ```
@@ -323,14 +333,14 @@ python b210_server.py --freq 2.87e9 --gain 70
 
 ### 4.1 连接硬件检查清单
 - [ ] ZYNQ 开发板 12V DC 电源已开
-- [ ] 3PA9280 模块 +5V 供电已接（J4 Pin40）
+- [ ] 3PA9280 模块 +5V 供电已接（J3 Pin40）
 - [ ] B210mini USB 3.0 已连接 PC
 - [ ] 10MHz REF 时钟 SMA 已连（ZYNQ J4 Pin1 → B210 REF IN）
 - [ ] 1Hz PPS SMA 已连（ZYNQ J4 Pin2 → B210 PPS IN）
 - [ ] AOM 控制信号已接（J4 Pin14 → AOM 驱动器）
 - [ ] 微波开关 CTRL 已接（J4 Pin15 → 微波开关）
-- [ ] 32MHz adc_clk 已连（J4 Pin33 → 3PA9280 AD_CLK）
-- [ ] ADC 数据线已接（J4 Pin5-12 → 3PA9280 AD_DATA）
+- [ ] 32MHz adc_clk 已连（J3 Pin14(P18) → 3PA9280 AD_CLK）
+- [ ] ADC 数据线已接（J3 Pin5-12 → 3PA9280 AD_DATA）
 - [ ] APD 输出已接（3PA9280 AD_IN → APD 探测器 BNC-SMA）
 - [ ] 微波链路已连接（B210 → 开关 → 放大器 → 天线）
 - [ ] 以太网已接（ZYNQ + PC → 交换机）
@@ -388,6 +398,7 @@ print("测试完成！")
 ```
 - 使用示波器观察 J4 Pin 14/15/16/17 是否有脉冲输出
 - 检查 J4 Pin1/2 是否有 10MHz/1Hz 信号
+- 检查 J3 Pin14(P18) 是否有 32MHz 时钟信号
 
 ---
 
@@ -1052,7 +1063,7 @@ print("=== 实验完成！数据已保存！ ===")
 | B210 REF 未锁定 | 10MHz 时钟未到达 / 电平不匹配 | 用示波器检查 ZYNQ J4 Pin1 是否有 10MHz 信号、幅度是否 >0dBm (3.3V) |
 | 无 ODMR 信号 | 微波链路断开 / 放大器未供电 / 开关未触发 | 逐级检查：B210 输出 → 开关 → 放大器 → 天线，确认各器件供电，检查 J4 Pin15 输出 |
 | 微波开关不响应 | pulse_1 信号未到达 / 电平不匹配 | 检查 ZYNQ J4 Pin15 TTL 输出，确认 Mini-Circuits 控制逻辑极性 |
-| ADC 采集异常 | adc_clk 32MHz 未输出 / AD_DATA 连接错误 | 检查 J4 Pin33 时钟信号、AD_DATA 8 路通断 |
+| ADC 采集异常 | adc_clk 32MHz 未输出 / AD_DATA 连接错误 | 检查 J3 Pin14(P18) 时钟信号、AD_DATA 8 路通断 |
 
 ### 6.3 软件故障
 | 故障现象 | 可能原因 | 排查方法 |

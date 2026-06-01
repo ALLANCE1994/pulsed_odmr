@@ -2,11 +2,13 @@ import time
 try:
     from .pulse_odmr_ip import (
         PulseOdmrIP, SEQ_NV_ESR, SEQ_RABI, SEQ_T1, SEQ_T2, SEQ_XY8_N, SEQ_PULSED_ODMR,
+        SEQ_CORR_SPEC,
         CTRL_ENABLE, CTRL_PULSE_EN, CTRL_ADC_EN, CTRL_DMA_EN, CTRL_SEQ_START,
     )
 except ImportError:
     from pulse_odmr_ip import (
         PulseOdmrIP, SEQ_NV_ESR, SEQ_RABI, SEQ_T1, SEQ_T2, SEQ_XY8_N, SEQ_PULSED_ODMR,
+        SEQ_CORR_SPEC,
         CTRL_ENABLE, CTRL_PULSE_EN, CTRL_ADC_EN, CTRL_DMA_EN, CTRL_SEQ_START,
     )
 

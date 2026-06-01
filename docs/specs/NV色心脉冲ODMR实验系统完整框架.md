@@ -27,12 +27,12 @@ NV色心脉冲ODMR实验系统完整框架
 光路配置：532nm固体激光器 → 二向色镜 → 物镜 → NV色心（元素六金刚石）→ 荧光原路返回 → 二向色镜反射 → 滤光片（650nm长通）→ APD探测器
 微波链路：B210mini TX/RX → Mini-Circuits微波开关（ZASWA-2-50DR+或同级SPDT）→ 微波放大器（Mini-Circuits ZHL-16W-43-S+）→ 铜微波天线/共面波导
 时钟同步：ZYNQ PL 50MHz母钟 → MMCM分频 → 10MHz REF + 1Hz PPS → B210mini外部参考输入，全系统同源同步
-采集链路：APD输出电压 → 正点原子ATK-HS-ADDA模块（AD9280） → ZYNQ J4扩展口 → PL FIFO → AXI-DMA → PS端谱线计算
+采集链路：APD输出电压 → 正点原子ATK-HS-ADDA模块（AD9280） → ZYNQ J3扩展口 → PL FIFO → AXI-DMA → PS端谱线计算
 
 3. 实验系统硬件构成
 3.1 硬件总清单
 
-序号设备名称型号/规格供应商/品牌功能角色供电方式1NV色心金刚石样品DNV-B1（单晶Ib或CVD）元素六（Element Six）自旋载体，NV浓度~1-10ppm，<111>晶向无需供电2532nm激光器MGL-III-532-200mW长春新产业/CNI NV色心极化激发源220V AC/12V DC3声光调制器AOM3080-122或同级Gooch & Housego激光脉冲调制（纳秒级开关）24V DC4二向色镜DMLP550RThorlabs532nm反射/>650nm透射，分离激发与荧光无需供电5长通滤光片FELH0650Thorlabs透过>650nm荧光，截止532nm泵浦光无需供电6物镜40X/0.65NA或同级Olympus/Nikon 激光聚焦与荧光收集无需供电7APD探测器APD440A2或同级Thorlabs单光子计数级荧光探测，DC-1MHz带宽±12V DC8正点原子ADDA模块ATK-HS-ADDA（3PA9280）正点原子AD9280 8位32MSPS ADC，采集APD输出5V DC（J4供电）9ZYNQ-7020开发板领航者ZYNQ-7020正点原子脉冲时序生成+ADC驱动+PS端数据处理5V DC/12V DC10B210mini USRPB210miniEttus Research70MHz-6GHz微波源，软件定义射频收发USB 3.0供电6V DC11微波开关ZASWA-2-50DR+Mini-CircuitsSPDT吸收式微波开关，DC-5GHz，<10ns切换5V DC/0V逻辑12微波放大器ZHL-16W-43-S+Mini-Circuits 0.7-4.2GHz，增益>43dB，输出功率>+43dBm 24V DC13普通PCWindows/Linux用户自备运行B210 REST服务器+UHD驱动220V AC14以太网交换机TL-SG105或同级TP-Link ZYNQ与PC之间网络通信5V DC
+序号设备名称型号/规格供应商/品牌功能角色供电方式1NV色心金刚石样品DNV-B1（单晶Ib或CVD）元素六（Element Six）自旋载体，NV浓度~1-10ppm，<111>晶向无需供电2532nm激光器MGL-III-532-200mW长春新产业/CNI NV色心极化激发源220V AC/12V DC3声光调制器AOM3080-122或同级Gooch & Housego激光脉冲调制（纳秒级开关）24V DC4二向色镜DMLP550RThorlabs532nm反射/>650nm透射，分离激发与荧光无需供电5长通滤光片FELH0650Thorlabs透过>650nm荧光，截止532nm泵浦光无需供电6物镜40X/0.65NA或同级Olympus/Nikon 激光聚焦与荧光收集无需供电7APD探测器APD440A2或同级Thorlabs单光子计数级荧光探测，DC-1MHz带宽±12V DC8正点原子ADDA模块ATK-HS-ADDA（3PA9280）正点原子AD9280 8位32MSPS ADC，采集APD输出5V DC（J3供电）9ZYNQ-7020开发板领航者ZYNQ-7020正点原子脉冲时序生成+ADC驱动+PS端数据处理5V DC/12V DC10B210mini USRPB210miniEttus Research70MHz-6GHz微波源，软件定义射频收发USB 3.0供电6V DC11微波开关ZASWA-2-50DR+Mini-CircuitsSPDT吸收式微波开关，DC-5GHz，<10ns切换5V DC/0V逻辑12微波放大器ZHL-16W-43-S+Mini-Circuits 0.7-4.2GHz，增益>43dB，输出功率>+43dBm 24V DC13普通PCWindows/Linux用户自备运行B210 REST服务器+UHD驱动220V AC14以太网交换机TL-SG105或同级TP-Link ZYNQ与PC之间网络通信5V DC
 
 3.2 各子系统详细参数
 3.2.1 NV色心样品（元素六）
@@ -53,7 +53,7 @@ NV色心脉冲ODMR实验系统完整框架
 
 3.2.5 正点原子ADDA模块（ATK-HS-ADDA / 3PA9280）
 
-参数名称典型值备注ADC芯片AD9280（Analog Devices）8位并行，32MSPS最大采样率输入通道AD_IN（SMA）BNC-SMA转接线连接APD输出输入电压范围0~2Vp-p（可由REF调整）匹配APD输出电压摆幅采样时钟32MHz由ZYNQ J4 Pin33(W14) adc_clk提供数据接口8bit并行 + OTR超量程连接J4 Pin5-13（AD_DATA + AD_OTR）DA部分AD9708已禁用模块上DA不连接，DA_CLK/DA_DATA悬空供电5V DC由J4 Pin40供电
+参数名称典型值备注ADC芯片AD9280（Analog Devices）8位并行，32MSPS最大采样率输入通道AD_IN（SMA）BNC-SMA转接线连接APD输出输入电压范围0~2Vp-p（可由REF调整）匹配APD输出电压摆幅采样时钟32MHz由ZYNQ J3 Pin14(P18) adc_clk提供数据接口8bit并行 + OTR超量程连接J3 Pin5-13（AD_DATA + AD_OTR）DA部分AD9708已禁用模块上DA不连接，DA_CLK/DA_DATA悬空供电5V DC由J3 Pin40供电
 
 3.2.6 APD探测器（Thorlabs APD440A2或同级）
 
@@ -130,9 +130,9 @@ NV色心脉冲ODMR实验系统完整框架
 │  ZYNQ PL (XC7Z020)                                          │
 │                                                             │
 │  ┌───────────┐    ┌───────────┐    ┌───────────┐           │
-│  │50MHz晶振  │───▶│  MMCM     │───▶│32MHz adc  │──▶ J4    │
-│  │(U18,母钟) │    │VCO=800MHz │    │  _clk     │   Pin33  │──▶ 3PA9280 ADC
-│  │           │    │           │    └───────────┘           │ 采样时钟
+│  │50MHz晶振  │───▶│  MMCM     │───▶│32MHz adc  │──▶ J3    │
+│  │(U18,母钟) │    │VCO=800MHz │    │  _clk     │   Pin14  │──▶ 3PA9280 ADC
+│  │           │    │           │    └───────────┘   (P18)   │ 采样时钟
 │  │           │    │           │    ┌───────────┐           │
 │  │           │    │           │───▶│10MHz ref  │──▶ J4    │
 │  │           │    │           │    │  _clk_10m │   Pin1   │──▶ B210mini REF IN
@@ -155,9 +155,9 @@ ZYNQ PL ──J4 Pin17(Y9) pulse_3 ──▶ 全局同步（预留：多板级�
 
 4.5 数据流路径
 
-APD探测器 ──BNC-SMA──▶ 3PA9280 AD_IN ──8bit并行──▶ J4 Pin5-13(AD_DATA) ──▶ PL FIFO
+APD探测器 ──BNC-SMA──▶ 3PA9280 AD_IN ──8bit并行──▶ J3 Pin5-13(AD_DATA) ──▶ PL FIFO
                                                           │
-                                            J4 Pin33(W14) │ adc_clk 32MHz
+                                            J3 Pin14(P18) │ adc_clk 32MHz
                                                           ▼
                                             PL AD9280驱动 ──▶ AXI-DMA ──▶ PS DDR
                                                                               │
@@ -277,7 +277,7 @@ pulse_1控制微波开关：脉冲宽度从10ns扫描至100ns
 
 7.2 电学连接
 
-序号源端目的端连接类型备注1ZYNQ J4 Pin1(V5) ref_clk_10mB210mini REF IN (SMA)SMA同轴电缆50Ω，10MHz参考时钟2ZYNQ J4 Pin2(T11) pps_clkB210mini PPS IN (SMA)SMA同轴电缆50Ω，1Hz秒脉冲3ZYNQ J4 Pin14(V6) pulse_0AOM驱动器TTL输入杜邦线3.3V TTL/5V需电平转换4ZYNQ J4 Pin15(Y7) pulse_1微波开关CTRL输入杜邦线3.3V TTL5ZYNQ J4 Pin33(W14) adc_clk3PA9280模块AD_CLK杜邦线32MHz采样时钟6ZYNQ J4 Pin5-12(AD_DATA[0:7])3PA9280模块AD_DATA[0:7]8路杜邦线8位并行数据7ZYNQ J4 Pin13(W6) ad_otr3PA9280模块AD_OTR杜邦线超量程指示83PA9280模块AD_INAPD探测器BNC-SMA转接线50Ω输入阻抗9B210mini TX/RX (SMA)微波开关 J1 (SMA) SMA同轴电缆50Ω，TX信号入开关10微波开关 J2 (SMA) 微波放大器输入 (SMA)SMA同轴电缆微波开关导通路径11微波放大器输出 (SMA)铜微波天线/CPW (SMA)SMA同轴电缆50Ω，高功率RF→天线12B210mini USB 3.0 Micro-B普通PC USB 3.0 Type-AUSB 3.0 Micro-B电缆供电+数据13ZYNQ 以太网口以太网交换机RJ45网线PS端网络通信14普通PC 以太网口以太网交换机RJ45网线上位机网络通信15ZYNQ 12V DC12V电源适配器专用电源适配器开发板供电163PA9280 +5VZYNQ J4 Pin40杜邦线模块供电
+序号源端目的端连接类型备注1ZYNQ J4 Pin1(V5) ref_clk_10mB210mini REF IN (SMA)SMA同轴电缆50Ω，10MHz参考时钟2ZYNQ J4 Pin2(T11) pps_clkB210mini PPS IN (SMA)SMA同轴电缆50Ω，1Hz秒脉冲3ZYNQ J4 Pin14(V6) pulse_0AOM驱动器TTL输入杜邦线3.3V TTL/5V需电平转换4ZYNQ J4 Pin15(Y7) pulse_1微波开关CTRL输入杜邦线3.3V TTL5ZYNQ J3 Pin14(P18) adc_clk3PA9280模块AD_CLK杜邦线32MHz采样时钟6ZYNQ J3 Pin5-12(AD_DATA[0:7])3PA9280模块AD_DATA[0:7]8路杜邦线8位并行数据7ZYNQ J3 Pin13(N17) ad_otr3PA9280模块AD_OTR杜邦线超量程指示83PA9280模块AD_INAPD探测器BNC-SMA转接线50Ω输入阻抗9B210mini TX/RX (SMA)微波开关 J1 (SMA) SMA同轴电缆50Ω，TX信号入开关10微波开关 J2 (SMA) 微波放大器输入 (SMA)SMA同轴电缆微波开关导通路径11微波放大器输出 (SMA)铜微波天线/CPW (SMA)SMA同轴电缆50Ω，高功率RF→天线12B210mini USB 3.0 Micro-B普通PC USB 3.0 Type-AUSB 3.0 Micro-B电缆供电+数据13ZYNQ 以太网口以太网交换机RJ45网线PS端网络通信14普通PC 以太网口以太网交换机RJ45网线上位机网络通信15ZYNQ 12V DC12V电源适配器专用电源适配器开发板供电163PA9280 +5VZYNQ J3 Pin40杜邦线模块供电
 
 8. 部署与启动流程
 8.1 光学平台搭建顺序
@@ -338,7 +338,7 @@ python3 odmr_experiment.py --b210-host <PC_IP> --seq nv_esr \
 
 10.2 电学故障
 
-故障现象可能原因排查方法B210 REF未锁定10MHz时钟未到达/电平不匹配用示波器检查ZYNQ J4 Pin1是否有10MHz信号、幅度是否>0dBm(3.3V)无ODMR信号微波链路断开/放大器未供电逐级检查：B210输出→开关→放大器→天线，确认各器件供电微波开关不响应pulse_1信号未到达/电平不匹配检查ZYNQ J4 Pin15 TTL输出，确认Mini-Circuits控制逻辑极性ADC采集异常adc_clk 32MHz未输出/AD_DATA连接错误检查J4 Pin33时钟信号、AD_DATA8路通断
+故障现象可能原因排查方法B210 REF未锁定10MHz时钟未到达/电平不匹配用示波器检查ZYNQ J4 Pin1是否有10MHz信号、幅度是否>0dBm(3.3V)无ODMR信号微波链路断开/放大器未供电逐级检查：B210输出→开关→放大器→天线，确认各器件供电微波开关不响应pulse_1信号未到达/电平不匹配检查ZYNQ J4 Pin15 TTL输出，确认Mini-Circuits控制逻辑极性ADC采集异常adc_clk 32MHz未输出/AD_DATA连接错误检查J3 Pin14(P18)时钟信号、AD_DATA8路通断
 
 10.3 软件故障
 

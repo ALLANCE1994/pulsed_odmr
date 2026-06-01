@@ -13,6 +13,10 @@
 *.log
 *.jou
 *.pb
+vivado_new/
+vivado_new2/
+*.backup.jou
+webtalk*
 
 # Generated files
 *.bit

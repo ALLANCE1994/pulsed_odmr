@@ -46,26 +46,26 @@ DDR配置：两片NT5CC256M16，总容量1GB，连接PS Bank502，供电1.35V
 序列类型功能关键参数依据NV-ESRNV色心共振检测，确定磁场强度 频率范围1.8-4GHz，零场分裂2.87GHz，公式$B_0=(2870-f_{NV})/2.8$ G Rabi确定π/π/2脉冲宽度π脉冲宽度20-60ns，对比度最高30% T1弛豫纵向弛豫时间测量 室温下典型值1-10msT2弛豫（Hahn-echo）横向弛豫时间测量浅NV系综典型值1-10μsXY8-N动态解耦 交流磁场传感，纳米核磁检测τ=1/(2f₀)，f₀为核自旋拉莫尔频率相关光谱核自旋相关检测，消除谐波干扰两个XY8-N序列，扫描t_corr 
 
 时钟同步：50MHz板载晶振为唯一母钟，输出10MHz参考时钟+PPS秒脉冲同步外设，同步精度<500ps
-数据采集：AD9280（8位并行，32MSPS，兼容3PA9280）独占J4接口，采集NV荧光信号，参数匹配3PA9280.pdf：分辨率8Bit，转换率32MHz，孔径抖动2ps，输入带宽300MHz
+数据采集：AD9280（8位并行，32MSPS，兼容3PA9280）独占J3接口，采集NV荧光信号，参数匹配3PA9280.pdf：分辨率8Bit，转换率32MHz，孔径抖动2ps，输入带宽300MHz
 数据处理：PS端接收数据，生成ODMR谱线，支持上位机交互
 
 3.3 开发要求
 
-硬件隔离：J3（同步控制区）与J4（高速采集区）物理隔离，无引脚复用
+硬件隔离：J3（ADDA采集区）与J4（同步控制区）物理隔离，无引脚复用
 阶段门禁：每个阶段完成后需通过合规检查，不通过不进入下一阶段
 幻觉规避：不确定参数向用户索要官方知识库，禁止自行编造
 
 4. 系统架构
 4.1 硬件资源划分
-4.1.1 J3扩展口（同步控制区，40Pin 2×20，Bank34/35 3.3V）
-核心属性：多功能复用扩展口，默认搭载LCD、触摸、串口、CAN外设，未占用引脚可作普通PL GPIO
-引脚号FPGA物理引脚信号功能备注1K14UART2_RXPS串口2接收2M15UART2_TXPS串口2发送3J14CAN_TXCAN总线发送4L16CAN_RXCAN总线接收5U19T_PEN触摸屏笔检测中断6N20T_MISO触摸屏SPI MISO7M19T_CS触摸屏SPI片选8M20LCD_BLLCD背光控制9U20LCD_DELCD数据使能10T20LCD_VSYNCLCD场同步11N18LCD_HSYNCLCD行同步12P19LCD_CLKLCD像素时钟13-36-LCD RGB数据RGB565数据线，按正点原子原理图分配37-GND公共地38-3.3V板载3.3V输出39-GND公共地40-5V板载5V输出
+4.1.1 J3扩展口（ADDA采集区，40Pin 2×20，Bank34/35 3.3V）
+核心属性：多功能复用扩展口，2026-06-01重新分配为ATK-HS-ADDA模块专用，原LCD/触摸/串口/CAN外设已移除
+引脚号FPGA物理引脚信号功能备注1K14-原UART2_RX，已移除2M15-原UART2_TX，已移除3J14-原CAN_TX，已移除4L16-原CAN_RX，已移除5U19AD_DATA[7]AD9280数据位7，ATK-HS-ADDA Pin56N20AD_DATA[6]AD9280数据位6，ATK-HS-ADDA Pin67M19AD_DATA[5]AD9280数据位5，ATK-HS-ADDA Pin78M20AD_DATA[4]AD9280数据位4，ATK-HS-ADDA Pin89U20AD_DATA[3]AD9280数据位3，ATK-HS-ADDA Pin910T20AD_DATA[2]AD9280数据位2，ATK-HS-ADDA Pin1011N18AD_DATA[1]AD9280数据位1，ATK-HS-ADDA Pin1112P19AD_DATA[0]AD9280数据位0，ATK-HS-ADDA Pin1213N17AD_OTR超量程反馈，ATK-HS-ADDA Pin1314P18adc_clk32MHz采样时钟，ATK-HS-ADDA Pin1415-36-原LCD RGB数据线，已移除37-GND公共地38-3.3V板载3.3V输出39-GND公共地40-5VATK-HS-ADDA模块供电
 
 注：芯片封装内部Bank502引脚与扩展口J3/J4重名，无关联
 
-4.1.2 J4扩展口（高速采集区，40Pin 2×20，Bank13+Bank34 3.3V）
-核心属性：纯PL端通用GPIO扩展口，无默认外设复用，全部IO可自由配置，适配ATK-HS-ADDA模块
-引脚号FPGA物理引脚信号功能备注1V5ref_clk_10m10MHz参考输出2T11pps_clk1Hz PPS输出3U5mw_i微波I路输出（相位控制）4T5mw_q微波Q路输出（相位控制）5W8AD_DATA[7]AD9280数据位7，ATK-HS-ADDA Pin56U7AD_DATA[6]AD9280数据位6，ATK-HS-ADDA Pin67V7AD_DATA[5]AD9280数据位5，ATK-HS-ADDA Pin78V8AD_DATA[4]AD9280数据位4，ATK-HS-ADDA Pin89U9AD_DATA[3]AD9280数据位3，ATK-HS-ADDA Pin910U8AD_DATA[2]AD9280数据位2，ATK-HS-ADDA Pin1011U10AD_DATA[1]AD9280数据位1，ATK-HS-ADDA Pin1112T9AD_DATA[0]AD9280数据位0，ATK-HS-ADDA Pin1213W6AD_OTR超量程反馈，ATK-HS-ADDA Pin1314V6pulse_0AOM控制脉冲输出 15Y7pulse_1微波开关控制脉冲输出16Y6pulse_2外设触发脉冲输出17Y9pulse_3全局同步脉冲输出33W14adc_clk32MHz采样时钟，ATK-HS-ADDA Pin1437-GND公共地，ATK-HS-ADDA Pin2/438-3.3V板载3.3V输出39-GND公共地，ATK-HS-ADDA Pin2/440-5VATK-HS-ADDA模块供电
+4.1.2 J4扩展口（同步控制区，40Pin 2×20，Bank13+Bank34 3.3V）
+核心属性：纯PL端通用GPIO扩展口，2026-06-01起仅承载时钟/微波/脉冲信号（AD9280已迁至J3）
+引脚号FPGA物理引脚信号功能备注1V5ref_clk_10m10MHz参考输出2T11pps_clk1Hz PPS输出3U5mw_i微波I路输出（相位控制）4T5mw_q微波Q路输出（相位控制）5-13-原AD9280信号，已迁至J314V6pulse_0AOM控制脉冲输出 15Y7pulse_1微波开关控制脉冲输出16Y6pulse_2外设触发脉冲输出17Y9pulse_3全局同步脉冲输出33-原adc_clk，已迁至J337-GND公共地38-3.3V板载3.3V输出39-GND公共地40-5V板载5V输出
 
 注：禁用DA部分（Pin16-24不连接），DA_CLK/DA_DATA悬空
 
@@ -76,7 +76,7 @@ MMCM分频参数：
 输入50MHz，输入分频D=1，倍频M=16 → VCO频率=50×16/1=800MHz（合法）
 输出分频：
 
-32MHz：ADC采样时钟（J4 Pin33，匹配AD9280 32MSPS最大采样率），分频系数=800/32=25
+32MHz：ADC采样时钟（J3 Pin14(P18)，匹配AD9280 32MSPS最大采样率），分频系数=800/32=25
 10MHz：参考时钟（J4 Pin1，供外设同步），分频系数=800/10=80
 1Hz PPS秒脉冲：由50MHz母钟经PL计数器分频50000000倍实现（非MMCM直接输出），输出到J4 Pin2
 
@@ -132,39 +132,27 @@ set_property IOSTANDARD LVCMOS33 [get_ports *]
 # 主时钟引脚
 set_property PACKAGE_PIN U18 [get_ports sys_clk]
 
-# J3扩展口引脚
-set_property PACKAGE_PIN K14 [get_ports uart2_rx]
-set_property PACKAGE_PIN M15 [get_ports uart2_tx]
-set_property PACKAGE_PIN J14 [get_ports can_tx]
-set_property PACKAGE_PIN L16 [get_ports can_rx]
-set_property PACKAGE_PIN U19 [get_ports t_pen]
-set_property PACKAGE_PIN N20 [get_ports t_miso]
-set_property PACKAGE_PIN M19 [get_ports t_cs]
-set_property PACKAGE_PIN M20 [get_ports lcd_bl]
-set_property PACKAGE_PIN U20 [get_ports lcd_de]
-set_property PACKAGE_PIN T20 [get_ports lcd_vsync]
-set_property PACKAGE_PIN N18 [get_ports lcd_hsync]
-set_property PACKAGE_PIN P19 [get_ports lcd_clk]
+# J3扩展口引脚 (AD9280, 原UART2/CAN/LCD已移除)
+set_property PACKAGE_PIN U19 [get_ports {ad_data[7]}]  # J3 Pin5
+set_property PACKAGE_PIN N20 [get_ports {ad_data[6]}]  # J3 Pin6
+set_property PACKAGE_PIN M19 [get_ports {ad_data[5]}]  # J3 Pin7
+set_property PACKAGE_PIN M20 [get_ports {ad_data[4]}]  # J3 Pin8
+set_property PACKAGE_PIN U20 [get_ports {ad_data[3]}]  # J3 Pin9
+set_property PACKAGE_PIN T20 [get_ports {ad_data[2]}]  # J3 Pin10
+set_property PACKAGE_PIN N18 [get_ports {ad_data[1]}]  # J3 Pin11
+set_property PACKAGE_PIN P19 [get_ports {ad_data[0]}]  # J3 Pin12
+set_property PACKAGE_PIN N17 [get_ports ad_otr]        # J3 Pin13
+set_property PACKAGE_PIN P18 [get_ports adc_clk]       # J3 Pin14
 
-# J4扩展口引脚
-set_property PACKAGE_PIN V5 [get_ports ref_clk_10m]
+# J4扩展口引脚 (时钟/微波/脉冲, AD9280已迁至J3)
+set_property PACKAGE_PIN V5  [get_ports ref_clk_10m]
 set_property PACKAGE_PIN T11 [get_ports pps_clk]
-set_property PACKAGE_PIN U5 [get_ports mw_i]
-set_property PACKAGE_PIN T5 [get_ports mw_q]
-set_property PACKAGE_PIN W8 [get_ports ad_data[7]]
-set_property PACKAGE_PIN U7 [get_ports ad_data[6]]
-set_property PACKAGE_PIN V7 [get_ports ad_data[5]]
-set_property PACKAGE_PIN V8 [get_ports ad_data[4]]
-set_property PACKAGE_PIN U9 [get_ports ad_data[3]]
-set_property PACKAGE_PIN U8 [get_ports ad_data[2]]
-set_property PACKAGE_PIN U10 [get_ports ad_data[1]]
-set_property PACKAGE_PIN T9 [get_ports ad_data[0]]
-set_property PACKAGE_PIN W6 [get_ports ad_otr]
-set_property PACKAGE_PIN V6 [get_ports pulse_0]
-set_property PACKAGE_PIN Y7 [get_ports pulse_1]
-set_property PACKAGE_PIN Y6 [get_ports pulse_2]
-set_property PACKAGE_PIN Y9 [get_ports pulse_3]
-set_property PACKAGE_PIN W14 [get_ports adc_clk]
+set_property PACKAGE_PIN U5  [get_ports mw_i]
+set_property PACKAGE_PIN T5  [get_ports mw_q]
+set_property PACKAGE_PIN V6  [get_ports pulse_0]
+set_property PACKAGE_PIN Y7  [get_ports pulse_1]
+set_property PACKAGE_PIN Y6  [get_ports pulse_2]
+set_property PACKAGE_PIN Y9  [get_ports pulse_3]
 
 # 禁用DA部分
 set_property DONT_TOUCH true [get_ports {da_clk da_data[7:0]}]

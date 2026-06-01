@@ -1,7 +1,7 @@
 set proj_root [file normalize [file dirname [info script]]/../..]
-set proj_dir  [file join $proj_root "vivado_new" "project"]
+set proj_dir  [file join $proj_root "vivado_new2" "project"]
 set part      "xc7z020clg400-2"
-set ip_repo   [file join $proj_root "vivado_new" "ip_package" "pulse_odmr_ip"]
+set ip_repo   [file join $proj_root "vivado_new2" "ip_package" "pulse_odmr_ip"]
 set rtl_dir   [file join $proj_root "hardware" "pl"]
 set xdc_dir   [file join $proj_root "hardware" "constraints"]
 set sim_dir   [file join $proj_root "simulation" "testbenches"]
@@ -62,9 +62,9 @@ apply_bd_automation -rule xilinx.com:bd_rule:axi4 \
     [get_bd_intf_pins pulse_odmr_ip_0/S_AXI]
 
 connect_bd_net [get_bd_pins ps7/FCLK_CLK0] [get_bd_pins axi_interconnect_0/M00_ACLK]
-set rst_src [lindex [get_bd_pins -of_objects [get_bd_cells -hier -filter {NAME =~ "*proc_sys_reset*"}] -filter {NAME =~ "*peripheral_aresetn*"}] 0]
-if {$rst_src ne ""} {
-    connect_bd_net $rst_src [get_bd_pins axi_interconnect_0/M00_ARESETN]
+set rst_pins [get_bd_pins -of_objects [get_bd_cells -hier] -filter {NAME =~ "*peripheral_aresetn*"}]
+if {[llength $rst_pins] > 0} {
+    connect_bd_net [lindex $rst_pins 0] [get_bd_pins axi_interconnect_0/M00_ARESETN]
 }
 
 assign_bd_address \
@@ -75,8 +75,6 @@ assign_bd_address \
 
 make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/sys_clk]
 make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/sys_rst_n]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/uart2_rx]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/uart2_tx]
 make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/ref_clk_10m]
 make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pps_clk]
 make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/mw_i]
@@ -88,8 +86,6 @@ make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pulse_1]
 make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pulse_2]
 make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pulse_3]
 make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/adc_clk]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/da_clk]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/da_data]
 
 validate_bd_design
 save_bd_design

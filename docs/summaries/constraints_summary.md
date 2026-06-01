@@ -74,51 +74,46 @@ set_false_path -from [get_clocks sys_clk] -to [get_clocks pps_clk]
 
 ## 3. Pin Assignments (`pin_assignments.xdc`)
 
+> **迁移说明 (2026-06-01)**: ADDA模块已从J4扩展口迁移至J3扩展口, J3原有外设(UART2/CAN/LCD)已移除。
+> **注意**: 端口名在BD wrapper中自动添加`_0`后缀，实际XDC中为`get_ports {ad_data_0[7]}`等。
+
 ```tcl
 # Global IO Standard
 set_property IOSTANDARD LVCMOS33 [get_ports *]
 
-# Main Clock Pin
+# Main Clock and Reset
 set_property PACKAGE_PIN U18 [get_ports sys_clk]
+set_property PACKAGE_PIN N16 [get_ports sys_rst_n]
 
-# J3 Expansion Port Pins
-set_property PACKAGE_PIN K14 [get_ports uart2_rx]
-set_property PACKAGE_PIN M15 [get_ports uart2_tx]
-set_property PACKAGE_PIN J14 [get_ports can_tx]
-set_property PACKAGE_PIN L16 [get_ports can_rx]
-set_property PACKAGE_PIN U19 [get_ports t_pen]
-set_property PACKAGE_PIN N20 [get_ports t_miso]
-set_property PACKAGE_PIN M19 [get_ports t_cs]
-set_property PACKAGE_PIN M20 [get_ports lcd_bl]
-set_property PACKAGE_PIN U20 [get_ports lcd_de]
-set_property PACKAGE_PIN T20 [get_ports lcd_vsync]
-set_property PACKAGE_PIN N18 [get_ports lcd_hsync]
-set_property PACKAGE_PIN P19 [get_ports lcd_clk]
+# J3 Expansion — AD9280 (ADDA module)
+# J3 Pin5-12: AD_DATA[7:0], Pin13: AD_OTR, Pin14: AD_CLK
+set_property PACKAGE_PIN U19 [get_ports {ad_data[7]}]  # J3 Pin5  (ex-T_PEN)
+set_property PACKAGE_PIN N20 [get_ports {ad_data[6]}]  # J3 Pin6  (ex-T_MISO)
+set_property PACKAGE_PIN M19 [get_ports {ad_data[5]}]  # J3 Pin7  (ex-T_CS)
+set_property PACKAGE_PIN M20 [get_ports {ad_data[4]}]  # J3 Pin8  (ex-LCD_BL)
+set_property PACKAGE_PIN U20 [get_ports {ad_data[3]}]  # J3 Pin9  (ex-LCD_DE)
+set_property PACKAGE_PIN T20 [get_ports {ad_data[2]}]  # J3 Pin10 (ex-LCD_VSYNC)
+set_property PACKAGE_PIN N18 [get_ports {ad_data[1]}]  # J3 Pin11 (ex-LCD_HSYNC)
+set_property PACKAGE_PIN P19 [get_ports {ad_data[0]}]  # J3 Pin12 (ex-LCD_CLK)
+set_property PACKAGE_PIN N17 [get_ports ad_otr]        # J3 Pin13 (ex-LCD_B7)
+set_property PACKAGE_PIN P18 [get_ports adc_clk]       # J3 Pin14 (ex-LCD_B6)
 
-# J4 Expansion Port Pins
-set_property PACKAGE_PIN V5 [get_ports ref_clk_10m]
+# J4 Expansion — clock and reference (unchanged)
+set_property PACKAGE_PIN V5  [get_ports ref_clk_10m]
 set_property PACKAGE_PIN T11 [get_ports pps_clk]
+
+# J4 Expansion — microwave (unchanged)
 set_property PACKAGE_PIN U5 [get_ports mw_i]
 set_property PACKAGE_PIN T5 [get_ports mw_q]
-set_property PACKAGE_PIN W8 [get_ports ad_data[5]]
-set_property PACKAGE_PIN U7 [get_ports ad_data[6]]
-set_property PACKAGE_PIN V7 [get_ports ad_data[7]]
-set_property PACKAGE_PIN V8 [get_ports ad_data[4]]
-set_property PACKAGE_PIN U9 [get_ports ad_data[3]]
-set_property PACKAGE_PIN U8 [get_ports ad_data[2]]
-set_property PACKAGE_PIN U10 [get_ports ad_data[1]]
-set_property PACKAGE_PIN T9 [get_ports ad_data[0]]
-set_property PACKAGE_PIN W6 [get_ports ad_otr]
+
+# J4 Expansion — pulse outputs (unchanged)
 set_property PACKAGE_PIN V6 [get_ports pulse_0]
 set_property PACKAGE_PIN Y7 [get_ports pulse_1]
 set_property PACKAGE_PIN Y6 [get_ports pulse_2]
 set_property PACKAGE_PIN Y9 [get_ports pulse_3]
-set_property PACKAGE_PIN W14 [get_ports adc_clk]
-
-# Disable DA Section
-set_property DONT_TOUCH true [get_ports {da_clk da_data[7:0]}]
-set_property IOSTANDARD LVCMOS33 [get_ports {da_clk da_data[7:0]}]
 ```
+
+> **已移除**: J3 UART2 (K14/M15), CAN (J14/L16), 原J4 AD9280引脚 (T9/U10/U8/U9/V8/W8/U7/V7/W6/W14)
 
 ---
 

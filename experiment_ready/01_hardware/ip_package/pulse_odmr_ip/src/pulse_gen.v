@@ -57,12 +57,13 @@ localparam SEQ_PULSED_ODMR  = 4'h5;
 // -------------------- Internal signal definitions --------------------
 // Pulse timing conversion: ns -> clock cycles (20ns per cycle)
 wire [15:0] pulse0_width_ns = pulse0_cfg[15:0];
-wire [15:0] pulse0_width_cnt = (pulse0_width_ns < 16'd20) ? 16'd1 : (pulse0_width_ns / 16'd20);
+wire [15:0] pulse0_width_cnt = pulse0_width_ns / 16'd20;
 
 wire [15:0] pulse1_width_ns = pulse1_cfg[15:0];
-wire [15:0] pulse1_width_cnt = (pulse1_width_ns < 16'd20) ? 16'd1 : (pulse1_width_ns / 16'd20);
+wire [15:0] pulse1_width_cnt = pulse1_width_ns / 16'd20;
 
-wire [31:0] seq_param0_cnt = (seq_param0 < 32'd20) ? 32'd1 : (seq_param0 / 32'd20);
+// Sequence parameters conversion
+wire [31:0] seq_param0_cnt = seq_param0 / 32'd20;
 wire [31:0] seq_param1_cnt = seq_param1 / 32'd20;
 
 // -------------------- State machine definition (One-hot encoding, Moore type) --------------------
@@ -148,11 +149,7 @@ always @(*) begin
         end
         T2_PI: begin
             if (timer_cnt >= pulse1_width_cnt) begin
-                if (repeat_cnt >= seq_param1) begin
-                    next_st = READOUT;
-                end else begin
-                    next_st = T2_WAIT;
-                end
+                next_st = T2_WAIT;
             end else begin
                 next_st = T2_PI;
             end
@@ -212,50 +209,27 @@ always @(posedge sys_clk or negedge sys_rst_n) begin
                 pulse_0 <= 1'b1 & pulse_seq_mask[0];
                 pulse_1 <= (seq_sel[3:0] == SEQ_NV_ESR) ? (1'b1 & pulse_seq_mask[1]) : 1'b0;
                 pulse_2 <= 1'b0;
-                if (timer_cnt >= pulse0_width_cnt) begin
-                    timer_cnt <= 32'd0;
-                end else begin
-                    timer_cnt <= timer_cnt + 32'd1;
-                end
+                timer_cnt <= timer_cnt + 32'd1;
             end
             MANIPULATE: begin
                 pulse_0 <= 1'b0;
                 pulse_1 <= 1'b1 & pulse_seq_mask[1];
-                if (timer_cnt >= pulse1_width_cnt) begin
-                    timer_cnt <= 32'd0;
-                end else begin
-                    timer_cnt <= timer_cnt + 32'd1;
-                end
+                timer_cnt <= timer_cnt + 32'd1;
             end
             WAIT_T1: begin
                 pulse_0 <= 1'b0;
                 pulse_1 <= 1'b0;
-                if (timer_cnt >= seq_param0_cnt) begin
-                    timer_cnt <= 32'd0;
-                end else begin
-                    timer_cnt <= timer_cnt + 32'd1;
-                end
+                timer_cnt <= timer_cnt + 32'd1;
             end
             T2_WAIT: begin
                 pulse_0 <= 1'b0;
                 pulse_1 <= 1'b0;
-                if (timer_cnt >= seq_param0_cnt) begin
-                    timer_cnt <= 32'd0;
-                end else begin
-                    timer_cnt <= timer_cnt + 32'd1;
-                end
+                timer_cnt <= timer_cnt + 32'd1;
             end
             T2_PI: begin
                 pulse_0 <= 1'b0;
                 pulse_1 <= 1'b1 & pulse_seq_mask[1];
-                if (timer_cnt == 32'd0) begin
-                    repeat_cnt <= repeat_cnt + 32'd1;
-                end
-                if (timer_cnt >= pulse1_width_cnt) begin
-                    timer_cnt <= 32'd0;
-                end else begin
-                    timer_cnt <= timer_cnt + 32'd1;
-                end
+                timer_cnt <= timer_cnt + 32'd1;
             end
             XY8_LOOP: begin
                 pulse_0 <= 1'b0;
@@ -267,11 +241,7 @@ always @(posedge sys_clk or negedge sys_rst_n) begin
                 pulse_0 <= 1'b1 & pulse_seq_mask[0];
                 pulse_1 <= 1'b0;
                 pulse_2 <= 1'b1 & pulse_seq_mask[2];
-                if (timer_cnt >= pulse0_width_cnt) begin
-                    timer_cnt <= 32'd0;
-                end else begin
-                    timer_cnt <= timer_cnt + 32'd1;
-                end
+                timer_cnt <= timer_cnt + 32'd1;
             end
             DONE: begin
                 pulse_0 <= 1'b0;

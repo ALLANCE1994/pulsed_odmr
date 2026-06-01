@@ -60,22 +60,20 @@ module pulse_odmr_ip(
     input         sys_clk,          // 50MHz crystal, Pin U18, Bank35
     input         sys_rst_n,        // Active-low reset
 
-    // J3 expansion port
-    input         uart2_rx,         // J3 Pin1
-    output        uart2_tx,         // J3 Pin2
+    // J3 expansion port (ADDA module - AD9280)
+    input  [7:0]  ad_data,          // J3 Pin5-12, AD9280 data
+    input         ad_otr,           // J3 Pin13, overrange
+    output        adc_clk,          // J3 Pin14, 32MHz sampling clock
 
-    // J4 expansion port
+    // J4 expansion port (clock, microwave, pulse)
     output        ref_clk_10m,      // J4 Pin1, 10MHz reference
     output        pps_clk,          // J4 Pin2, 1Hz PPS
     output        mw_i,             // J4 Pin3, microwave I channel
     output        mw_q,             // J4 Pin4, microwave Q channel
-    input  [7:0]  ad_data,          // J4 Pin5-12, AD9280 data
-    input         ad_otr,           // J4 Pin13, overrange
     output        pulse_0,          // J4 Pin14, AOM control
     output        pulse_1,          // J4 Pin15, microwave switch
     output        pulse_2,          // J4 Pin16, peripheral trigger
-    output        pulse_3,          // J4 Pin17, global sync
-    output        adc_clk           // J4 Pin33, 32MHz sampling clock
+    output        pulse_3           // J4 Pin17, global sync
 );
 
 // -------------------- Internal AXI-Lite Register Signals --------------------
