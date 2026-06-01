@@ -1,0 +1,11 @@
+0.7
+2020.2
+Nov 18 2020
+09:47:47
+C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/adc/ad9280_driver.v,1780066098,systemVerilog,,C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/top/pulse_odmr_ip.v,,ad9280_driver,,,,SIMULATION,,,,
+C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/bus/axi_lite_slave.v,1780126414,systemVerilog,,C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/clock/clk_gen.v,,axi_lite_slave,,,,SIMULATION,,,,
+C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/clock/clk_gen.v,1780121660,systemVerilog,,C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/pulse/pulse_gen.v,,clk_gen,,,,SIMULATION,,,,
+C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/phase/mw_phase_gen.v,1780066098,systemVerilog,,C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/adc/ad9280_driver.v,,mw_phase_gen,,,,SIMULATION,,,,
+C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/pulse/pulse_gen.v,1780257612,systemVerilog,,C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/phase/mw_phase_gen.v,,pulse_gen,,,,SIMULATION,,,,
+C:/Users/user/Desktop/desktop_project/pulse_odmr/hardware/pl/top/pulse_odmr_ip.v,1780241266,systemVerilog,,C:/Users/user/Desktop/desktop_project/pulse_odmr/simulation/testbenches/pulse_odmr_subsystem_tb.v,,pulse_odmr_ip,,,,SIMULATION,,,,
+C:/Users/user/Desktop/desktop_project/pulse_odmr/simulation/testbenches/pulse_odmr_subsystem_tb.v,1780258197,systemVerilog,,,,pulse_odmr_subsystem_tb,,,,SIMULATION,,,,

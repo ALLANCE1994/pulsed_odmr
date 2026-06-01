@@ -4,7 +4,7 @@ set ip_vendor  "odmr.lab"
 set ip_library "user"
 set ip_version "1.0"
 set hw_dir     [file join $proj_root "hardware" "pl"]
-set ip_out_dir [file join $proj_root "vivado" "ip_package"]
+set ip_out_dir [file join $proj_root "vivado_new" "ip_package"]
 
 set rtl_files [list \
     [file join $hw_dir "bus"    "axi_lite_slave.v"] \
@@ -16,9 +16,9 @@ set rtl_files [list \
 ]
 
 close_project -quiet
-file delete -force [file join $proj_root "vivado" "temp_pkg"]
+file delete -force [file join $proj_root "vivado_new" "temp_pkg"]
 
-create_project pulse_odmr_ip_pkg [file join $proj_root "vivado" "temp_pkg"] -part xc7z020clg400-2 -force
+create_project pulse_odmr_ip_pkg [file join $proj_root "vivado_new" "temp_pkg"] -part xc7z020clg400-2 -force
 set_property target_language Verilog [current_project]
 
 foreach f $rtl_files {

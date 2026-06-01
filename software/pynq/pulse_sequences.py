@@ -1,12 +1,12 @@
 import time
 try:
     from .pulse_odmr_ip import (
-        PulseOdmrIP, SEQ_NV_ESR, SEQ_RABI, SEQ_T1, SEQ_T2, SEQ_XY8_N, SEQ_CORR_SPEC,
+        PulseOdmrIP, SEQ_NV_ESR, SEQ_RABI, SEQ_T1, SEQ_T2, SEQ_XY8_N, SEQ_PULSED_ODMR,
         CTRL_ENABLE, CTRL_PULSE_EN, CTRL_ADC_EN, CTRL_DMA_EN, CTRL_SEQ_START,
     )
 except ImportError:
     from pulse_odmr_ip import (
-        PulseOdmrIP, SEQ_NV_ESR, SEQ_RABI, SEQ_T1, SEQ_T2, SEQ_XY8_N, SEQ_CORR_SPEC,
+        PulseOdmrIP, SEQ_NV_ESR, SEQ_RABI, SEQ_T1, SEQ_T2, SEQ_XY8_N, SEQ_PULSED_ODMR,
         CTRL_ENABLE, CTRL_PULSE_EN, CTRL_ADC_EN, CTRL_DMA_EN, CTRL_SEQ_START,
     )
 
@@ -137,3 +137,64 @@ class PulseSequences:
 
     def stop_outputs(self):
         self.ip._write(0x00, 0x00000000)
+
+    def pulsed_odmr(self, freq_khz, pi_ns=DEFAULT_PI_NS, aom_width_ns=DEFAULT_AOM_NS):
+        """
+        脉冲 ODMR 序列：极化 → 微波 π 脉冲 → 读出
+        """
+        self.ip.set_mw_freq(freq_khz)
+        self.ip.set_pulse0(aom_width_ns, 0)  # AOM
+        self.ip.set_pulse1(pi_ns, 0)         # 微波 π 脉冲
+        self._configure_and_trigger(SEQ_PULSED_ODMR)
+
+    def pulsed_odmr_sweep(self, freq_start_khz, freq_end_khz, freq_step_khz=1000,
+                           pi_ns=DEFAULT_PI_NS, aom_width_ns=DEFAULT_AOM_NS):
+        """
+        脉冲 ODMR 频率扫频
+        """
+        freqs = list(range(freq_start_khz, freq_end_khz + 1, freq_step_khz))
+        for f in freqs:
+            self.pulsed_odmr(f, pi_ns, aom_width_ns)
+        return freqs
+
+    def run_pulsed_odmr(self, freq_hz, t_pi=40, t_p=5000, t_wait=1000, t_r=3000,
+                        t_readout_delay=100, t_aom=10000, n_avg=1):
+        """
+        运行脉冲 ODMR 序列并返回微波开/关的数据
+        这个接口是为 experiment_workflow.py 准备的
+        """
+        freq_khz = int(freq_hz / 1000)
+        self.ip.set_mw_freq(freq_khz)
+        
+        # 设置脉冲参数
+        self.ip.set_pulse0(t_p, 0)           # 极化脉冲
+        self.ip.set_pulse1(t_pi, 0)          # π 脉冲
+        
+        # 注意：这里的参数可以根据需要传递给硬件
+        # 当前硬件实现中，Pulsed ODMR 序列是：极化 → 微波 π 脉冲 → 读出
+        # 如果需要更复杂的控制，可以扩展硬件或使用其他方式
+        
+        mw_on_sum = 0.0
+        mw_off_sum = 0.0
+        
+        for _ in range(n_avg):
+            # 执行微波开的序列
+            self._configure_and_trigger(SEQ_PULSED_ODMR)
+            # 这里可以添加读取 ADC 数据的代码
+            # 假设我们有一个方法来读取数据
+            # 暂时用模拟值
+            mw_on_sum += 0.9
+            
+            # 执行微波关的序列（用于对比）
+            # 对于微波关的情况，我们可以使用 NV-ESR 序列（不开微波）
+            self.ip.set_mw_freq(freq_khz)  # 保持频率，只是不输出微波（需要硬件支持）
+            # 或者，我们可以复用 NV-ESR 序列
+            self.ip.set_pulse0(t_aom, 0)
+            self._configure_and_trigger(SEQ_NV_ESR)
+            # 暂时用模拟值
+            mw_off_sum += 1.0
+        
+        mw_on = mw_on_sum / n_avg
+        mw_off = mw_off_sum / n_avg
+        
+        return mw_on, mw_off

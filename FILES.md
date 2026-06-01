@@ -24,6 +24,31 @@ hardware/constraints/
 └── register_map.csv            # 寄存器映射表
 ```
 
+### IP核包 hardware/ip_package/
+```
+hardware/ip_package/
+└── pulse_odmr_ip/
+    ├── src/                    # IP源代码
+    ├── xgui/                   # IP界面配置
+    └── component.xml           # IP组件描述
+```
+
+### 输出文件 hardware/output/
+```
+hardware/output/
+└── 0601.hwh                    # 硬件描述文件 (需配合bitstream使用)
+```
+
+### Vivado工程 hardware/vivado_project/
+```
+hardware/vivado_project/         # Vivado工程目录（需重新创建）
+```
+
+### 硬件工程说明 hardware/PROJECT_STRUCTURE.md
+```
+硬件工程整理说明文档
+```
+
 ## 仿真 simulation/
 ```
 simulation/
@@ -134,14 +159,8 @@ scripts/utils/
 └── step1.md                    # 流程说明
 ```
 
-## Vivado工程 vivado/
-```
-vivado/
-├── project/                    # Vivado项目目录
-├── ip_package/pulse_odmr_ip/   # IP封装输出
-├── temp_pkg/                   # 临时打包工程
-└── logs/                       # 流程日志
-```
+## Vivado工程 (已整理)
+注意：原临时Vivado工程已删除，重新生成请使用 scripts/vivado/ 目录下的自动化脚本
 
 ## 文档 docs/
 ```

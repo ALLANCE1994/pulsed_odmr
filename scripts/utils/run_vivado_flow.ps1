@@ -46,8 +46,8 @@ if ($VivadoExe -eq "") {
     exit 1
 }
 
-$LogDir   = [System.IO.Path]::Combine($script:ProjRoot, "vivado", "logs")
-$RptDir   = [System.IO.Path]::Combine($script:ProjRoot, "vivado", "reports")
+$LogDir   = [System.IO.Path]::Combine($script:ProjRoot, "vivado_new", "logs")
+$RptDir   = [System.IO.Path]::Combine($script:ProjRoot, "vivado_new", "reports")
 if (!(Test-Path $LogDir)) { New-Item -ItemType Directory -Path $LogDir -Force | Out-Null }
 if (!(Test-Path $RptDir)) { New-Item -ItemType Directory -Path $RptDir -Force | Out-Null }
 

@@ -171,12 +171,16 @@ pulse_gen u_pulse_gen(
     .pulse3_cfg    (pulse3_cfg),
     .pulse_seq_mask(pulse_seq_reg),
     .seq_sel       (seq_sel_reg),
+    .seq_param0    (seq_param0),
+    .seq_param1    (seq_param1),
+    .seq_param2    (seq_param2),
     .seq_start     (seq_start),
     .pulse_en      (pulse_en),
     .pulse_0       (pulse_0),
     .pulse_1       (pulse_1),
     .pulse_2       (pulse_2),
-    .pulse_3       (pulse_3)
+    .pulse_3       (pulse_3),
+    .seq_done      ()
 );
 
 // -------------------- Microwave Phase Generation --------------------

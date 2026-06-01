@@ -1,5 +1,5 @@
 set proj_root [file normalize [file dirname [info script]]/../..]
-set proj_dir  [file join $proj_root "vivado" "project"]
+set proj_dir  [file join $proj_root "vivado_new" "project"]
 set proj_xpr  [file join $proj_dir "pulse_odmr.xpr"]
 
 if {![file exists $proj_xpr]} {

@@ -61,6 +61,18 @@ integer pass_count = 0;
 integer fail_count = 0;
 reg [31:0] rdata;
 
+// Pulse detection flags
+reg pulse_0_detected = 1'b0;
+reg pulse_1_detected = 1'b0;
+reg pulse_2_detected = 1'b0;
+reg pulse_3_detected = 1'b0;
+
+// Pulsed ODMR sequence stage detection
+reg sync_stage_detected = 1'b0;      // SYNC (pulse_3 高)
+reg polarize_stage_detected = 1'b0;  // POLARIZE (pulse_0 高)
+reg manipulate_stage_detected = 1'b0;// MANIPULATE (pulse_1 高)
+reg readout_stage_detected = 1'b0;   // READOUT (pulse_0 + pulse_2 高)
+
 pulse_odmr_ip u_dut(
     .s_axi_aclk    (s_axi_aclk),
     .s_axi_aresetn (s_axi_aresetn),
@@ -231,23 +243,39 @@ initial begin
 
     #200;
 
-    $display("[%0t] --- Test 3: Enable pulse sequence ---", $time);
-    axi_lite_write(ADDR_CTRL_REG, 32'h00000012);
+            $display("[%0t] --- Test 3: Enable pulse sequence ---", $time);
+            
+            // Reset detection flags
+            pulse_0_detected = 1'b0;
+            pulse_1_detected = 1'b0;
+            pulse_2_detected = 1'b0;
+            pulse_3_detected = 1'b0;
+            
+            // First set pulse_en (bit[1])
+            axi_lite_write(ADDR_CTRL_REG, 32'h00000002);
+            #200;
+            // Then set seq_start (bit[4]) to trigger rising edge
+            axi_lite_write(ADDR_CTRL_REG, 32'h00000012);
+            #200;
+            // Clear seq_start to complete the edge
+            axi_lite_write(ADDR_CTRL_REG, 32'h00000002);
 
-    #5000;
+            #25000;
 
-    if (pulse_0 === 1'b1 || pulse_1 === 1'b1 ||
-        pulse_2 === 1'b1 || pulse_3 === 1'b1) begin
-        $display("  PASS: Pulse outputs active");
-        pass_count = pass_count + 1;
-    end else begin
-        $display("  WARN: No pulse detected. Expected after enable+start.");
-        $display("    pulse_0=%b pulse_1=%b pulse_2=%b pulse_3=%b",
-                 pulse_0, pulse_1, pulse_2, pulse_3);
-        fail_count = fail_count + 1;
-    end
+            if (pulse_0_detected || pulse_1_detected ||
+                pulse_2_detected || pulse_3_detected) begin
+                $display("  PASS: Pulse outputs active (detected: 0=%b 1=%b 2=%b 3=%b)",
+                          pulse_0_detected, pulse_1_detected, 
+                          pulse_2_detected, pulse_3_detected);
+                pass_count = pass_count + 1;
+            end else begin
+                $display("  FAIL: No pulse detected. Expected after enable+start.");
+                $display("    pulse_0=%b pulse_1=%b pulse_2=%b pulse_3=%b",
+                         pulse_0, pulse_1, pulse_2, pulse_3);
+                fail_count = fail_count + 1;
+            end
 
-    #10000;
+            #20000;
 
     $display("[%0t] --- Test 4: Disable pulses ---", $time);
     axi_lite_write(ADDR_CTRL_REG, 32'h00000000);
@@ -280,6 +308,54 @@ initial begin
         end
     end
 
+    #200;
+
+    $display("[%0t] --- Test 6: Pulsed ODMR sequence (real experiment style) ---", $time);
+    
+    // Reset all detection flags
+    pulse_0_detected = 1'b0;
+    pulse_1_detected = 1'b0;
+    pulse_2_detected = 1'b0;
+    pulse_3_detected = 1'b0;
+    sync_stage_detected = 1'b0;
+    polarize_stage_detected = 1'b0;
+    manipulate_stage_detected = 1'b0;
+    readout_stage_detected = 1'b0;
+    
+    // Configure Pulsed ODMR sequence
+    axi_lite_write(ADDR_SEQ_SEL_REG, 32'd5);  // Pulsed ODMR sequence (seq_sel = 5)
+    axi_lite_write(ADDR_PULSE_SEQ_REG, 32'h0000000F);  // Enable all 4 channels
+    
+    // Configure pulse timings (more realistic for real experiment)
+    axi_lite_write(ADDR_PULSE0_CFG, {16'd0, 16'd5000});   // Pulse0 (AOM): delay 0ns, width 5000ns
+    axi_lite_write(ADDR_PULSE1_CFG, {16'd0, 16'd1000});   // Pulse1 (MW): delay 0ns, width 1000ns
+    axi_lite_write(ADDR_PULSE2_CFG, {16'd0, 16'd5000});   // Pulse2 (Trigger): delay 0ns, width 5000ns
+    axi_lite_write(ADDR_PULSE3_CFG, {16'd0, 16'd200});    // Pulse3 (Sync): delay 0ns, width 200ns
+    
+    // Start sequence
+    axi_lite_write(ADDR_CTRL_REG, 32'h00000002);
+    #200;
+    axi_lite_write(ADDR_CTRL_REG, 32'h00000012);
+    #200;
+    axi_lite_write(ADDR_CTRL_REG, 32'h00000002);
+    
+    // Wait for full sequence to complete (much longer to cover all stages)
+    #50000;
+    
+    // Check if all stages were detected
+    if (sync_stage_detected && polarize_stage_detected && 
+        manipulate_stage_detected && readout_stage_detected) begin
+        $display("  PASS: Full Pulsed ODMR sequence stages detected!");
+        $display("        SYNC(pulse3)=%b, POLARIZE(pulse0)=%b, MANIPULATE(pulse1)=%b, READOUT(pulse0+pulse2)=%b",
+                 sync_stage_detected, polarize_stage_detected, manipulate_stage_detected, readout_stage_detected);
+        pass_count = pass_count + 1;
+    end else begin
+        $display("  FAIL: Pulsed ODMR sequence stages not all detected!");
+        $display("        SYNC(pulse3)=%b, POLARIZE(pulse0)=%b, MANIPULATE(pulse1)=%b, READOUT(pulse0+pulse2)=%b",
+                 sync_stage_detected, polarize_stage_detected, manipulate_stage_detected, readout_stage_detected);
+        fail_count = fail_count + 1;
+    end
+
     $display("==============================================");
     if (fail_count == 0) begin
         $display("  TEST PASSED (Pass: %0d, Fail: %0d)", pass_count, fail_count);
@@ -291,9 +367,41 @@ initial begin
     $finish;
 end
 
-always @(posedge pulse_0) $display("[%0t] pulse_0 rising edge", $time);
-always @(posedge pulse_1) $display("[%0t] pulse_1 rising edge", $time);
-always @(posedge pulse_2) $display("[%0t] pulse_2 rising edge", $time);
-always @(posedge pulse_3) $display("[%0t] pulse_3 rising edge", $time);
+always @(posedge pulse_0) begin
+    $display("[%0t] pulse_0 rising edge", $time);
+    pulse_0_detected = 1'b1;
+end
+always @(posedge pulse_1) begin
+    $display("[%0t] pulse_1 rising edge", $time);
+    pulse_1_detected = 1'b1;
+end
+always @(posedge pulse_2) begin
+    $display("[%0t] pulse_2 rising edge", $time);
+    pulse_2_detected = 1'b1;
+end
+always @(posedge pulse_3) begin
+    $display("[%0t] pulse_3 rising edge", $time);
+    pulse_3_detected = 1'b1;
+end
+
+// Pulsed ODMR sequence stage detection
+always @(posedge sys_clk) begin
+    // SYNC stage: pulse_3 == 1
+    if (pulse_3 == 1'b1) begin
+        sync_stage_detected = 1'b1;
+    end
+    // POLARIZE stage: pulse_0 == 1 && pulse_3 == 0
+    if (pulse_0 == 1'b1 && pulse_3 == 1'b0 && pulse_1 == 1'b0) begin
+        polarize_stage_detected = 1'b1;
+    end
+    // MANIPULATE stage: pulse_1 == 1 && pulse_0 == 0
+    if (pulse_1 == 1'b1 && pulse_0 == 1'b0) begin
+        manipulate_stage_detected = 1'b1;
+    end
+    // READOUT stage: pulse_0 == 1 && pulse_2 == 1
+    if (pulse_0 == 1'b1 && pulse_2 == 1'b1) begin
+        readout_stage_detected = 1'b1;
+    end
+end
 
 endmodule

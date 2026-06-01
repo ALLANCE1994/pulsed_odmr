@@ -39,7 +39,7 @@ SEQ_RABI          = 1
 SEQ_T1            = 2
 SEQ_T2            = 3
 SEQ_XY8_N         = 4
-SEQ_CORR_SPEC     = 5
+SEQ_PULSED_ODMR   = 5
 
 
 class PulseOdmrIP(DefaultIP):

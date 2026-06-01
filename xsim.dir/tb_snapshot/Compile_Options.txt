@@ -1,0 +1,1 @@
+--nolog -d "SIMULATION" -L "xil_defaultlib" -L "unisims_ver" -L "unimacro_ver" -L "secureip" "pulse_odmr_subsystem_tb" -s "tb_snapshot" 
