@@ -1,9 +1,9 @@
 set proj_root [file normalize [file dirname [info script]]/../..]
-set proj_dir  [file join $proj_root "vivado_new2" "project"]
+set proj_dir  [file join $proj_root "vivado_new3" "project"]
 set proj_xpr  [file join $proj_dir "pulse_odmr.xpr"]
 
 if {![file exists $proj_xpr]} {
-    error "Project not found: $proj_xpr\nRun step3_create_system_bd.tcl first."
+    error "Project not found: $proj_xpr\nRun step2_setup_project.tcl first."
 }
 
 close_project -quiet

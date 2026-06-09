@@ -92,7 +92,7 @@ always @(posedge sys_clk or negedge sys_rst_n) begin
     if (!sys_rst_n) begin
         pps_cnt   <= 26'd0;
         pps_clk_r <= 1'b0;
-    end else if (pps_cnt == 26'd49_999_999) begin
+    end else if (pps_cnt == 26'd24_999_999) begin
         pps_cnt   <= 26'd0;
         pps_clk_r <= ~pps_clk_r;
     end else begin

@@ -120,7 +120,7 @@ axi_lite_slave u_axi_lite(
     .s_axi_rready  (s_axi_rready),
     // Register interface
     .ctrl_reg      (ctrl_reg),
-    .stat_reg      (stat_reg),
+    .stat_reg      (stat_reg_i), 
     .clk_cfg_reg   (clk_cfg_reg),
     .mmcm_cfg_reg  (mmcm_cfg_reg),
     .mw_freq_reg   (mw_freq_reg),
@@ -147,6 +147,8 @@ wire       ref_clk_10m_i;
 wire       pps_clk_i;
 wire       pulse_en   = ctrl_reg[1];
 wire       seq_start  = ctrl_reg[4];
+wire       seq_done;   // 新增序列完成信号
+wire [31:0] stat_reg_i; // 新增状态寄存器内部信号
 
 // -------------------- Clock Management --------------------
 clk_gen u_clk_gen(
@@ -178,7 +180,7 @@ pulse_gen u_pulse_gen(
     .pulse_1       (pulse_1),
     .pulse_2       (pulse_2),
     .pulse_3       (pulse_3),
-    .seq_done      ()
+    .seq_done      (seq_done) 
 );
 
 // -------------------- Microwave Phase Generation --------------------
@@ -208,5 +210,11 @@ ad9280_driver u_ad9280_driver(
 assign ref_clk_10m = ref_clk_10m_i;
 assign pps_clk     = pps_clk_i;
 assign adc_clk     = adc_clk_i;
+
+// -------------------- Status Register Assignment --------------------
+// STAT_REG bit mapping:
+// Bit 0: READY - MMCM locked status
+// Bit 4: SEQ_DONE - Sequence completion flag
+assign stat_reg_i = {28'd0, seq_done, 3'd0, mmcm_locked};
 
 endmodule

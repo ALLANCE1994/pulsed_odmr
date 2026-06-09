@@ -1,157 +1,96 @@
 `timescale 1ns / 1ps
-// Top-level module: instantiates all PL sub-modules, connects J3/J4 expansion ports
+// Top-level module: wrapper for pulse_odmr_ip with AXI4-Lite interface
+// Connects PS AXI bus to PL subsystem for ZYNQ integration
 // Based on: Zhen Dian Yuan Zi FPGA development guide, user document 3.1 pin assignment
 module pulse_odmr_top(
+    // ========== AXI4-Lite Slave Interface ==========
+    input         s_axi_aclk,
+    input         s_axi_aresetn,
+    // Write Address Channel
+    input  [31:0] s_axi_awaddr,
+    input         s_axi_awvalid,
+    output        s_axi_awready,
+    // Write Data Channel
+    input  [31:0] s_axi_wdata,
+    input  [3:0]  s_axi_wstrb,
+    input         s_axi_wvalid,
+    output        s_axi_wready,
+    // Write Response Channel
+    output [1:0]  s_axi_bresp,
+    output        s_axi_bvalid,
+    input         s_axi_bready,
+    // Read Address Channel
+    input  [31:0] s_axi_araddr,
+    input         s_axi_arvalid,
+    output        s_axi_arready,
+    // Read Data Channel
+    output [31:0] s_axi_rdata,
+    output [1:0]  s_axi_rresp,
+    output        s_axi_rvalid,
+    input         s_axi_rready,
+
+    // ========== PL External Ports (J3/J4 Expansion) ==========
     // Global clock and reset
-    input        sys_clk,         // 50MHz crystal, Pin U18, Bank35
-    input        sys_rst_n,       // Active-low reset
-    // J3 expansion port pins (AD9280 ADC)
-    input  [7:0] ad_data,         // J3 Pin5-12, AD9280 data
-    input        ad_otr,          // J3 Pin13, overrange
-    output       adc_clk,         // J3 Pin14, 32MHz sampling clock
-    // J4 expansion port pins
-    output       ref_clk_10m,     // J4 Pin1, 10MHz reference
-    output       pps_clk,         // J4 Pin2, 1Hz PPS
-    output       mw_i,            // J4 Pin3, microwave I channel
-    output       mw_q,            // J4 Pin4, microwave Q channel
-    output       pulse_0,         // J4 Pin14, AOM control
-    output       pulse_1,         // J4 Pin15, microwave switch
-    output       pulse_2,         // J4 Pin16, peripheral trigger
-    output       pulse_3,         // J4 Pin17, global sync
+    input         sys_clk,          // 50MHz crystal, Pin U18, Bank35
+    input         sys_rst_n,        // Active-low reset
+
+    // J3 expansion port (ADDA module - AD9280)
+    input  [7:0]  ad_data,          // J3 Pin5-12, AD9280 data
+    input         ad_otr,           // J3 Pin13, overrange
+    output        adc_clk,          // J3 Pin14, 32MHz sampling clock
+
+    // J4 expansion port (clock, microwave, pulse)
+    output        ref_clk_10m,      // J4 Pin1, 10MHz reference
+    output        pps_clk,          // J4 Pin2, 1Hz PPS
+    output        mw_i,             // J4 Pin3, microwave I channel
+    output        mw_q,             // J4 Pin4, microwave Q channel
+    output        pulse_0,          // J4 Pin14, AOM control
+    output        pulse_1,          // J4 Pin15, microwave switch
+    output        pulse_2,          // J4 Pin16, peripheral trigger
+    output        pulse_3,          // J4 Pin17, global sync
+
     // Disabled DA pins (set DONT_TOUCH)
     (* DONT_TOUCH = "true" *) output reg da_clk,
     (* DONT_TOUCH = "true" *) output reg [7:0] da_data
 );
 
-// -------------------- Internal signal definitions --------------------
-wire       mmcm_locked;
-wire       adc_clk_i;
-wire       ref_clk_10m_i;
-wire       pps_clk_i;
-// AXI-Lite register signals
-wire [31:0] ctrl_reg;
-wire [31:0] stat_reg;
-wire [31:0] pulse0_cfg;
-wire [31:0] pulse1_cfg;
-wire [31:0] pulse2_cfg;
-wire [31:0] pulse3_cfg;
-wire [31:0] pulse_seq_mask;
-wire [31:0] seq_sel_reg;
-wire [31:0] mw_freq_reg;
-wire [31:0] mw_phase_reg;
-wire [31:0] adc_cfg_reg;
-wire [31:0] adc_stat_reg;
-wire [31:0] dma_cfg_reg;
-wire [31:0] dma_stat_reg;
-// Configuration signals
-wire       pulse_en = ctrl_reg[1];
-wire       seq_start = ctrl_reg[4];
-
-// -------------------- Module instantiation --------------------
-// 1. Clock management
-clk_gen u_clk_gen(
-    .sys_clk(sys_clk),
-    .sys_rst_n(sys_rst_n),
-    .adc_clk(adc_clk_i),
-    .ref_clk_10m(ref_clk_10m_i),
-    .pps_clk(pps_clk_i),
-    .mmcm_locked(mmcm_locked)
+// -------------------- Instantiate pulse_odmr_ip --------------------
+pulse_odmr_ip u_pulse_odmr_ip(
+    // AXI4-Lite Interface
+    .s_axi_aclk    (s_axi_aclk),
+    .s_axi_aresetn (s_axi_aresetn),
+    .s_axi_awaddr  (s_axi_awaddr),
+    .s_axi_awvalid (s_axi_awvalid),
+    .s_axi_awready (s_axi_awready),
+    .s_axi_wdata   (s_axi_wdata),
+    .s_axi_wstrb   (s_axi_wstrb),
+    .s_axi_wvalid  (s_axi_wvalid),
+    .s_axi_wready  (s_axi_wready),
+    .s_axi_bresp   (s_axi_bresp),
+    .s_axi_bvalid  (s_axi_bvalid),
+    .s_axi_bready  (s_axi_bready),
+    .s_axi_araddr  (s_axi_araddr),
+    .s_axi_arvalid (s_axi_arvalid),
+    .s_axi_arready (s_axi_arready),
+    .s_axi_rdata   (s_axi_rdata),
+    .s_axi_rresp   (s_axi_rresp),
+    .s_axi_rvalid  (s_axi_rvalid),
+    .s_axi_rready  (s_axi_rready),
+    // External Ports
+    .sys_clk       (sys_clk),
+    .sys_rst_n     (sys_rst_n),
+    .ad_data       (ad_data),
+    .ad_otr        (ad_otr),
+    .adc_clk       (adc_clk),
+    .ref_clk_10m   (ref_clk_10m),
+    .pps_clk       (pps_clk),
+    .mw_i          (mw_i),
+    .mw_q          (mw_q),
+    .pulse_0       (pulse_0),
+    .pulse_1       (pulse_1),
+    .pulse_2       (pulse_2),
+    .pulse_3       (pulse_3)
 );
-
-// 2. AXI-Lite slave (example, connect to PS AXI bus in actual design)
-axi_lite_slave u_axi_lite(
-    // AXI-Lite bus interface (connect to PS in actual design)
-    .s_axi_aclk(sys_clk),
-    .s_axi_aresetn(sys_rst_n),
-    .s_axi_awaddr(32'h43C00000),
-    .s_axi_awvalid(1'b0),
-    .s_axi_awready(),
-    .s_axi_wdata(32'h00000000),
-    .s_axi_wstrb(4'h0),
-    .s_axi_wvalid(1'b0),
-    .s_axi_wready(),
-    .s_axi_bresp(),
-    .s_axi_bvalid(),
-    .s_axi_bready(1'b1),
-    .s_axi_araddr(32'h43C00000),
-    .s_axi_arvalid(1'b0),
-    .s_axi_arready(),
-    .s_axi_rdata(),
-    .s_axi_rresp(),
-    .s_axi_rvalid(),
-    .s_axi_rready(1'b1),
-    // Register interface
-    .ctrl_reg(ctrl_reg),
-    .stat_reg(stat_reg),
-    .clk_cfg_reg(),
-    .mmcm_cfg_reg(),
-    .mw_freq_reg(mw_freq_reg),
-    .mw_phase_reg(mw_phase_reg),
-    .pulse0_cfg(pulse0_cfg),
-    .pulse1_cfg(pulse1_cfg),
-    .pulse2_cfg(pulse2_cfg),
-    .pulse3_cfg(pulse3_cfg),
-    .pulse_seq_reg(pulse_seq_mask),
-    .seq_sel_reg(seq_sel_reg),
-    .seq_param0(),
-    .seq_param1(),
-    .seq_param2(),
-    .adc_cfg_reg(adc_cfg_reg),
-    .adc_stat_reg(adc_stat_reg),
-    .dma_cfg_reg(dma_cfg_reg),
-    .dma_stat_reg(dma_stat_reg)
-);
-
-// 3. Pulse generation
-pulse_gen u_pulse_gen(
-    .sys_clk(sys_clk),
-    .sys_rst_n(sys_rst_n),
-    .mmcm_locked(mmcm_locked),
-    .pulse0_cfg(pulse0_cfg),
-    .pulse1_cfg(pulse1_cfg),
-    .pulse2_cfg(pulse2_cfg),
-    .pulse3_cfg(pulse3_cfg),
-    .pulse_seq_mask(pulse_seq_mask),
-    .seq_sel(seq_sel_reg),
-    .seq_param0(32'd0),
-    .seq_param1(32'd0),
-    .seq_param2(32'd0),
-    .seq_start(seq_start),
-    .pulse_en(pulse_en),
-    .pulse_0(pulse_0),
-    .pulse_1(pulse_1),
-    .pulse_2(pulse_2),
-    .pulse_3(pulse_3),
-    .seq_done()
-);
-
-// 4. Microwave phase generation
-mw_phase_gen u_mw_phase_gen(
-    .sys_clk(sys_clk),
-    .sys_rst_n(sys_rst_n),
-    .mw_freq_reg(mw_freq_reg),
-    .mw_phase_reg(mw_phase_reg),
-    .mw_i(mw_i),
-    .mw_q(mw_q)
-);
-
-// 5. AD9280 driver
-ad9280_driver u_ad9280_driver(
-    .adc_clk(adc_clk_i),
-    .sys_rst_n(sys_rst_n),
-    .ad_data(ad_data),
-    .ad_otr(ad_otr),
-    .fifo_wr_data(),
-    .fifo_wr_en(),
-    .fifo_full(),
-    .ovr_flag(),
-    .ovr_clr(ctrl_reg[1])
-);
-
-// -------------------- Output signal assignments --------------------
-assign ref_clk_10m = ref_clk_10m_i;
-assign pps_clk = pps_clk_i;
-assign adc_clk = adc_clk_i;
 
 // Disable DA pins, no logic connected
 always @(*) begin

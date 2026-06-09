@@ -1,94 +1,82 @@
+#!/usr/bin/tclsh
+# step3_create_system_bd.tcl - Create Block Design
+
 set proj_root [file normalize [file dirname [info script]]/../..]
-set proj_dir  [file join $proj_root "vivado_new2" "project"]
-set part      "xc7z020clg400-2"
-set ip_repo   [file join $proj_root "vivado_new2" "ip_package" "pulse_odmr_ip"]
-set rtl_dir   [file join $proj_root "hardware" "pl"]
-set xdc_dir   [file join $proj_root "hardware" "constraints"]
-set sim_dir   [file join $proj_root "simulation" "testbenches"]
+set proj_dir  [file join $proj_root "vivado_new3" "project"]
+set proj_xpr  [file join $proj_dir "pulse_odmr.xpr"]
+set ip_repo   [file join $proj_root "vivado_new3" "ip_package" "pulse_odmr_ip"]
 
 close_project -quiet
-file delete -force $proj_dir
-
-create_project pulse_odmr $proj_dir -part $part -force
-set_property target_language Verilog [current_project]
-set_property simulator_language Mixed [current_project]
+open_project $proj_xpr
 
 set_property ip_repo_paths $ip_repo [current_project]
 update_ip_catalog
 
-foreach f [lsort [glob -nocomplain {*}[glob -directory $rtl_dir -type d *]/*.v]] {
-    add_files -norecurse $f
-}
-foreach f [glob -nocomplain $xdc_dir/*.xdc] {
-    add_files -fileset constrs_1 -norecurse $f
-}
-foreach f [lsort [glob -nocomplain $sim_dir/*.v]] {
-    add_files -fileset sim_1 -norecurse $f
+set bd_name "system_bd"
+set existing_bd [get_bd_designs -quiet $bd_name]
+if {[llength $existing_bd] > 0} {
+    delete_bd_design $bd_name
 }
 
-set_property top pulse_odmr_top [current_fileset]
-update_compile_order -fileset sources_1
+puts "INFO: Creating Block Design: $bd_name"
+create_bd_design $bd_name
 
-create_bd_design pulse_odmr_system
-
+puts "INFO: Adding ZYNQ PS..."
 create_bd_cell -type ip -vlnv xilinx.com:ip:processing_system7:5.5 ps7
-apply_bd_automation -rule xilinx.com:bd_rule:processing_system7 \
-    -config {make_external {FIXED_IO DDR}} [get_bd_cells ps7]
+apply_bd_automation -rule xilinx.com:bd_rule:processing_system7 -config {make_external "FIXED_IO, DDR" apply_board_preset "1"} [get_bd_cells ps7]
 
-set_property -dict [list \
-    CONFIG.PCW_FPGA0_PERIPHERAL_FREQMHZ {50} \
-    CONFIG.PCW_USE_FABRIC_INTERRUPT {1} \
-    CONFIG.PCW_IRQ_F2P_INTR {1} \
-    CONFIG.PCW_USE_M_AXI_GP0 {1} \
-    CONFIG.PCW_USE_S_AXI_HP0 {0} \
-    CONFIG.PCW_UART1_PERIPHERAL_ENABLE {1} \
-    CONFIG.PCW_UART1_UART1_IO {MIO 48 .. 49} \
-    CONFIG.PCW_UART1_BAUD_RATE {115200} \
-    CONFIG.PCW_GPIO_MIO_GPIO_ENABLE {1} \
-] [get_bd_cells ps7]
+puts "INFO: Adding pulse_odmr_ip..."
+create_bd_cell -type ip -vlnv odmr.lab:user:pulse_odmr_ip:1.0 pulse_odmr_ip
 
-create_bd_cell -type ip -vlnv odmr.lab:user:pulse_odmr_ip:1.0 pulse_odmr_ip_0
+puts "INFO: Creating external clock port (50MHz)..."
+set clk_port [create_bd_port -type CLK -dir I sys_clk]
+set_property CONFIG.FREQ_HZ 50000000 $clk_port
 
-create_bd_cell -type ip -vlnv xilinx.com:ip:axi_interconnect:2.1 axi_interconnect_0
-set_property -dict [list CONFIG.NUM_MI {1}] [get_bd_cells axi_interconnect_0]
+puts "INFO: Connecting sys_clk to pulse_odmr_ip..."
+connect_bd_net [get_bd_ports sys_clk] [get_bd_pins pulse_odmr_ip/sys_clk]
 
-connect_bd_intf_net [get_bd_intf_pins ps7/M_AXI_GP0] \
-    [get_bd_intf_pins axi_interconnect_0/S00_AXI]
-connect_bd_intf_net [get_bd_intf_pins axi_interconnect_0/M00_AXI] \
-    [get_bd_intf_pins pulse_odmr_ip_0/S_AXI]
-
-apply_bd_automation -rule xilinx.com:bd_rule:axi4 \
-    -config {Clk_master {/ps7/FCLK_CLK0 (50 MHz)} Clk_slave {Auto} Clk_xbar {Auto} Master {/ps7/M_AXI_GP0} Slave {/pulse_odmr_ip_0/S_AXI} ddr_seg {Auto} intc_ip {Auto}} \
-    [get_bd_intf_pins pulse_odmr_ip_0/S_AXI]
-
-connect_bd_net [get_bd_pins ps7/FCLK_CLK0] [get_bd_pins axi_interconnect_0/M00_ACLK]
-set rst_pins [get_bd_pins -of_objects [get_bd_cells -hier] -filter {NAME =~ "*peripheral_aresetn*"}]
-if {[llength $rst_pins] > 0} {
-    connect_bd_net [lindex $rst_pins 0] [get_bd_pins axi_interconnect_0/M00_ARESETN]
+puts "INFO: Connecting AXI with PS clock..."
+set s_axi_pins [get_bd_intf_pins -of_objects [get_bd_cells pulse_odmr_ip] -filter {NAME == s_axi}]
+if {[llength $s_axi_pins] > 0} {
+    # 先手动连接AXI时钟到PS的FCLK_CLK0
+    connect_bd_net [get_bd_pins ps7/FCLK_CLK0] [get_bd_pins pulse_odmr_ip/s_axi_aclk]
+    
+    # 连接AXI复位到PS的FCLK_RESET0_N
+    connect_bd_net [get_bd_pins ps7/FCLK_RESET0_N] [get_bd_pins pulse_odmr_ip/s_axi_aresetn]
+    
+    # 使用自动化连接AXI总线
+    apply_bd_automation -rule xilinx.com:bd_rule:axi4 -config {Master "/ps7/M_AXI_GP0" Clk_master "/ps7/FCLK_CLK0" Clk_slave "/ps7/FCLK_CLK0" Clk_xbar "/ps7/FCLK_CLK0" Master_Auto "1"} $s_axi_pins
 }
 
-assign_bd_address \
-    -target_address_space [get_bd_addr_spaces ps7/Data] \
-    -offset 0x43C00000 \
-    -range 0x00010000 \
-    [get_bd_addr_segs pulse_odmr_ip_0/S_AXI/reg0]
+puts "INFO: Making external ports..."
+set ext_ports {
+    sys_rst_n
+    ad_data
+    ad_otr
+    adc_clk
+    ref_clk_10m
+    pps_clk
+    mw_i
+    mw_q
+    pulse_0
+    pulse_1
+    pulse_2
+    pulse_3
+}
 
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/sys_clk]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/sys_rst_n]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/ref_clk_10m]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pps_clk]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/mw_i]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/mw_q]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/ad_data]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/ad_otr]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pulse_0]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pulse_1]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pulse_2]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/pulse_3]
-make_bd_pins_external [get_bd_pins pulse_odmr_ip_0/adc_clk]
+foreach port $ext_ports {
+    set pins [get_bd_pins -of_objects [get_bd_cells pulse_odmr_ip] -filter {NAME == $port}]
+    if {[llength $pins] > 0} {
+        make_bd_pins_external $pins
+        puts "INFO: Made external: $port"
+    }
+}
 
-validate_bd_design
+set odmr_segs [get_bd_addr_segs -of_objects [get_bd_cells pulse_odmr_ip]]
+if {[llength $odmr_segs] > 0} {
+    assign_bd_address -offset 0x43C00000 $odmr_segs
+}
+
 save_bd_design
 close_project
-
-puts "step3_create_system_bd.tcl done"
+puts "\n=== step3 completed ==="

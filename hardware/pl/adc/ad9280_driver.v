@@ -2,10 +2,10 @@
 // AD9280 acquisition driver module: samples fluorescence signal, writes to FIFO for upload
 // Based on: AD9280 datasheet, user document 2.2 functional requirements
 module ad9280_driver(
-    input        adc_clk,         // 32MHz sampling clock, J4 Pin33
+    input        adc_clk,         // 32MHz sampling clock, J3 Pin14 (V18)
     input        sys_rst_n,
-    input  [7:0] ad_data,         // AD9280 data, J4 Pin5-12
-    input        ad_otr,          // AD9280 overrange, J4 Pin13
+    input  [7:0] ad_data,         // AD9280 data, J3 Pin5-12
+    input        ad_otr,          // AD9280 overrange, J3 Pin13
     output [7:0] fifo_wr_data,    // FIFO write data
     output       fifo_wr_en,      // FIFO write enable
     output       fifo_full,       // FIFO full signal

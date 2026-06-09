@@ -60,22 +60,20 @@ module pulse_odmr_ip(
     input         sys_clk,          // 50MHz crystal, Pin U18, Bank35
     input         sys_rst_n,        // Active-low reset
 
-    // J3 expansion port
-    input         uart2_rx,         // J3 Pin1
-    output        uart2_tx,         // J3 Pin2
+    // J3 expansion port (ADDA module - AD9280)
+    input  [7:0]  ad_data,          // J3 Pin5-12, AD9280 data
+    input         ad_otr,           // J3 Pin13, overrange
+    output        adc_clk,          // J3 Pin14, 32MHz sampling clock
 
-    // J4 expansion port
+    // J4 expansion port (clock, microwave, pulse)
     output        ref_clk_10m,      // J4 Pin1, 10MHz reference
     output        pps_clk,          // J4 Pin2, 1Hz PPS
     output        mw_i,             // J4 Pin3, microwave I channel
     output        mw_q,             // J4 Pin4, microwave Q channel
-    input  [7:0]  ad_data,          // J4 Pin5-12, AD9280 data
-    input         ad_otr,           // J4 Pin13, overrange
     output        pulse_0,          // J4 Pin14, AOM control
     output        pulse_1,          // J4 Pin15, microwave switch
     output        pulse_2,          // J4 Pin16, peripheral trigger
-    output        pulse_3,          // J4 Pin17, global sync
-    output        adc_clk           // J4 Pin33, 32MHz sampling clock
+    output        pulse_3           // J4 Pin17, global sync
 );
 
 // -------------------- Internal AXI-Lite Register Signals --------------------
@@ -122,7 +120,7 @@ axi_lite_slave u_axi_lite(
     .s_axi_rready  (s_axi_rready),
     // Register interface
     .ctrl_reg      (ctrl_reg),
-    .stat_reg      (stat_reg),
+    .stat_reg      (stat_reg_i), 
     .clk_cfg_reg   (clk_cfg_reg),
     .mmcm_cfg_reg  (mmcm_cfg_reg),
     .mw_freq_reg   (mw_freq_reg),
@@ -149,6 +147,8 @@ wire       ref_clk_10m_i;
 wire       pps_clk_i;
 wire       pulse_en   = ctrl_reg[1];
 wire       seq_start  = ctrl_reg[4];
+wire       seq_done;   // 新增序列完成信号
+wire [31:0] stat_reg_i; // 新增状态寄存器内部信号
 
 // -------------------- Clock Management --------------------
 clk_gen u_clk_gen(
@@ -180,7 +180,7 @@ pulse_gen u_pulse_gen(
     .pulse_1       (pulse_1),
     .pulse_2       (pulse_2),
     .pulse_3       (pulse_3),
-    .seq_done      ()
+    .seq_done      (seq_done) 
 );
 
 // -------------------- Microwave Phase Generation --------------------
@@ -210,5 +210,11 @@ ad9280_driver u_ad9280_driver(
 assign ref_clk_10m = ref_clk_10m_i;
 assign pps_clk     = pps_clk_i;
 assign adc_clk     = adc_clk_i;
+
+// -------------------- Status Register Assignment --------------------
+// STAT_REG bit mapping:
+// Bit 0: READY - MMCM locked status
+// Bit 4: SEQ_DONE - Sequence completion flag
+assign stat_reg_i = {28'd0, seq_done, 3'd0, mmcm_locked};
 
 endmodule
